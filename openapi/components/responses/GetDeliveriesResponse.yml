@@ -1,0 +1,45 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Collection of deliveries
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - _meta
+                - _pagination
+                - data
+            properties:
+                _meta:
+                    type: object
+                    properties:
+                        validation:
+                            type: array
+                            description: A delivery id indexed array holding validation messages
+                            items:
+                                type: array
+                                items:
+                                    type: string
+                                    enum:
+                                        - invalid_outcome_declarations
+                _pagination:
+                    type: object
+                    required:
+                        - limit
+                        - offset
+                        - numTotal
+                    properties:
+                        limit:
+                            type: integer
+                        offset:
+                            type: integer
+                        numTotal:
+                            type: integer
+                            example: 123
+                            description: Total number of available deliveries independent on limit and offset
+                data:
+                    type: array
+                    items:
+                        $ref: '../schemas/DeliveryForSPM.yml'

@@ -1,0 +1,70 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Response of enrollments import
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                _meta:
+                    type: object
+                    required:
+                        - operationStatus
+                    properties:
+                        operationStatus:
+                            type: string
+                            enum:
+                                - recalculated
+                                - wet_run_success
+                            example: wet_run_success
+                data:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - username
+                            - role
+                            - criterion
+                            - workload
+                            - states
+                        properties:
+                            username:
+                                type: string
+                                example: johndoe
+                                nullable: true
+                            role:
+                                type: string
+                                enum:
+                                    - scorer
+                                    - reviewer
+                                example: scorer
+                                nullable: true
+                            criterion:
+                                type: string
+                                example: math
+                                nullable: true
+                            workload:
+                                type: integer
+                                example: 50
+                                nullable: true
+                            states:
+                                type: array
+                                items:
+                                    type: string
+                                    example: [
+                                            ignored:not_existing_user,
+                                            ignored:invalid_role,
+                                            ignored:invalid_assignment_criterion,
+                                            ignored:missing_username,
+                                            ignored:missing_role,
+                                            ignored:missing_assignment_criterion,
+                                            ignored:system_user,
+                                            already_present,
+                                            new,
+                                            new:solves_missing_assignment
+                                    ]
+                                minItems: 1

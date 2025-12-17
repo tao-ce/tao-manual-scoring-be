@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Report about reassignment results
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                data:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - enrollmentId
+                            - userId
+                            - username
+                            - taskNumberBefore
+                            - taskNumberChange
+                        properties:
+                            enrollmentId:
+                                $ref: '../schemas/EnrollmentId.yml'
+                            userId:
+                                $ref: '../schemas/UserId.yml'
+                            username:
+                                type: string
+                                example: 'john-doe'
+                            taskNumberBefore:
+                                type: integer
+                                description: Number of tasks enrollment had before reassignment
+                                example: 12
+                            taskNumberChange:
+                                type: integer
+                                description: Number or new tasks assigned to enrollment
+                                example: 5

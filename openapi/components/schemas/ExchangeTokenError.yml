@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+  - error
+properties:
+  data:
+    type: object
+    properties:
+      language:
+        type: string
+        example: lt-LT
+      ltiResourceLink:
+        type: string
+  error:
+      type: object
+      required:
+        - recoverable
+        - code
+      properties:
+        recoverable:
+          type: boolean
+        code:
+          type: string
+          enum:
+              - invalid_response_selection
+              - invalid_response_assignment
+          example: invalid_response_selection
+        log:
+          type: string

@@ -1,0 +1,47 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+    - id
+    - taoDeliveryId
+    - testTitle
+    - testQtiIdentifier
+    - receivedTime
+    - numItemAttempts
+    - items
+    - scoringProjectId
+    - scoringProjectName
+properties:
+    id:
+        $ref: '../schemas/DeliveryId.yml'
+    taoDeliveryId:
+        $ref: '../schemas/TaoDeliveryId.yml'
+    testTitle:
+        type: string
+    testQtiIdentifier:
+        type: string
+    receivedTime:
+        type: integer
+        example: 1591794752
+    numItemAttempts:
+        $ref: '../schemas/DeliveryNumItemAttempts.yml'
+    items:
+        type: array
+        items:
+            oneOf:
+                - $ref: '../schemas/ItemDetailsForWorkflowUser.yml'
+                - $ref: '../schemas/ItemDetailsForSPM.yml'
+    numTasksBookmarked:
+        type: integer
+        description: Number of bookmarked tasks
+        example: 2
+    scoringProjectId:
+        type: number
+        nullable: true
+        example: 123
+    scoringProjectName:
+        type: string
+        nullable: true
+        example: 'Scoring Project #1'

@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Set of user access and refresh tokens
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - accessToken
+                - refreshToken
+            properties:
+                accessToken:
+                    $ref: '../schemas/UserAccessToken.yml'
+                refreshToken:
+                    $ref: '../schemas/UserRefreshToken.yml'
+                userConfiguration:
+                    $ref: '../schemas/UserConfiguration.yml'

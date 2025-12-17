@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: List of tasks
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - id
+                - username
+                - roles
+            properties:
+                id:
+                    type: string
+                    description: User identifier
+                    example: userId
+                username:
+                    type: string
+                    description: User login
+                    example: spm
+                roles:
+                    type: array
+                    nullable: true
+                    items:
+                        type: string
+                    description: List of roles
+                    example: [ROLE_USER, ROLE_ADMIN]

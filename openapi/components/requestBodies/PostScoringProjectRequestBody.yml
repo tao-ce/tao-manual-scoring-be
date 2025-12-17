@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Information about the Scoring Project for POST request
+required: true
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - name
+                - scoringStrategy
+                - assignmentStrategy
+            properties:
+                name:
+                    $ref: '../schemas/ScoringProjectName.yml'
+                startDate:
+                    $ref: '../schemas/ScoringProjectStartDate.yml'
+                endDate:
+                    $ref: '../schemas/ScoringProjectEndDate.yml'
+                scoringStrategy:
+                    $ref: '../schemas/ScoringProjectScoringStrategy.yml'
+                scoringStrategyConfig:
+                    $ref: '../schemas/ScoringProjectScoringStrategyConfig.yml'
+                assignmentStrategy:
+                    $ref: '../schemas/ScoringProjectAssignmentStrategy.yml'

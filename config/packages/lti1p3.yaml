@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+lti1p3:
+    key_chains:
+        toolKey:
+            key_set_name: "toolSet"
+            public_key: "file://%kernel.project_dir%/config/lti1p3/public.key"
+            private_key: "file://%kernel.project_dir%/config/lti1p3/private.key"
+            private_key_passphrase: ~
+        platformKey:
+            key_set_name: "platformSet"
+            public_key: "file://%kernel.project_dir%/config/lti1p3/public.key"
+            private_key: "file://%kernel.project_dir%/config/lti1p3/private.key"
+            private_key_passphrase: ~

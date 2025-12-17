@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+framework:
+    test: true
+    session:
+        storage_factory_id: session.storage.factory.mock_file
+    cache:
+        pools:
+            doctrine.metadata_cache_pool:
+                adapter: cache.adapter.array
+            doctrine.query_cache_pool:
+                adapter: cache.adapter.array
+            doctrine.result_cache_driver:
+                adapter: cache.adapter.array
+            gcp.token_cache_pool:
+                adapter: cache.adapter.array
+                provider: null

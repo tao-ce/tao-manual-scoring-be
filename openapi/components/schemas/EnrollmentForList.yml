@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Information of a delivery for listing
+required:
+    - id
+    - username
+    - role
+    - assignmentCriterion
+    - workload
+properties:
+    id:
+        type: integer
+        description: Enrollment ID
+        example: 1
+        nullable: true
+    username:
+        type: string
+        nullable: true
+        example: john-doe
+    role:
+        $ref: '../schemas/EnrollmentRole.yml'
+    assignmentCriterion:
+        $ref: '../schemas/EnrollmentAssignmentCriterion.yml'
+    workload:
+        type: integer
+        description: The number of tasks assigned for a particular user
+        example: 100

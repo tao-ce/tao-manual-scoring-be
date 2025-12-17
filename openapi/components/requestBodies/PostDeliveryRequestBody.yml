@@ -1,0 +1,93 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Information about the Delivery for POST request
+required: true
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - tenantId
+                - taoHostName
+                - title
+                - taoDeliveryId
+                - testTitle
+                - testQtiIdentifier
+                - receivedAt
+                - items
+            properties:
+                tenantId:
+                    type: string
+                    description: Tenant identifier
+                    example: construct-1
+                taoHostName:
+                    type: string
+                    description: Tenant's TAO hostname
+                    example: https://host.example/
+                title:
+                    type: string
+                    description: Delivery title
+                taoDeliveryId:
+                    $ref: '../schemas/TaoDeliveryId.yml'
+                testTitle:
+                    type: string
+                testQtiIdentifier:
+                    type: string
+                receivedAt:
+                    type: integer
+                    description: Received at timestamp
+                    example: 1590876000
+                items:
+                    type: array
+                    description: Collection of manually scorable items
+                    items:
+                        type: object
+                        description: Manually scorable item
+                        required:
+                            - qtiIdentifier
+                            - title
+                            - outcomeDeclarations
+                            - categories
+                        properties:
+                            qtiIdentifier:
+                                type: string
+                                description: Item identifier
+                                example: item-1
+                            title:
+                                type: string
+                                description: Item title
+                            outcomeDeclarations:
+                                type: object
+                                description: Outcome declaration
+                                required:
+                                    - qtiIdentifier
+                                    - interpretation
+                                    - longInterpretation
+                                    - minimumValue
+                                    - maximumValue
+                                properties:
+                                    qtiIdentifier:
+                                        type: string
+                                        example: OUTCOME_1
+                                    interpretation:
+                                        type: string
+                                        nullable: true
+                                    longInterpretation:
+                                        type: string
+                                        nullable: true
+                                        example: http://example.com/interpretation.pdf
+                                    minimumValue:
+                                        type: integer
+                                        example: 0
+                                    maximumValue:
+                                        type: integer
+                                        example: 10
+                            categories:
+                                type: array
+                                description: Item categories
+                                items:
+                                    type: string
+                                    description: Item category
+                                    example: x-tao-scoring-math

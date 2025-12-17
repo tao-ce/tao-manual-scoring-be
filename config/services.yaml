@@ -1,0 +1,177 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+parameters:
+    app.host: '%env(resolve:APP_HOST)%'
+    app.route_prefix: '%env(resolve:APP_ROUTE_PREFIX)%'
+
+    app.item.category_prefix: 'x-tao-scoring-'
+
+    doctrine.default_limit: 10
+    doctrine.persistence_batch_size: 20
+
+    auth_server.base_url: '%env(resolve:AUTH_SERVER_BASE_URL)%'
+    auth_server.token_request_path: '%env(resolve:AUTH_SERVER_TOKEN_REQUEST_PATH)%'
+    auth_server.gateway_timeout: '%env(float:resolve:AUTH_SERVER_GATEWAY_TIMEOUT)%'
+
+    lti1p3.custom_claims:
+        deliverySettings.review.enabled: true
+        deliverySettings.review.showQuestion: false
+        deliverySettings.navigation: 'none'
+        deliverySettings.titles: '[]'
+        deliverySettings.review.showUnShuffle: true
+
+    solar.deliver.base_url: '%env(resolve:SOLAR_DELIVER_BASE_URL)%'
+    scoring_project.automatically_linked: '%env(bool:SCORING_PROJECT_AUTOMATICALLY_LINKED)%'
+    scoring_project.default_assignment_strategy: '%env(string:SCORING_PROJECT_DEFAULT_ASSIGNMENT_STRATEGY)%'
+    scoring_project.default_scoring_strategy: '%env(string:SCORING_PROJECT_DEFAULT_SCORING_STRATEGY)%'
+    scoring_project.default_scoring_strategy_configuration: '%env(string:SCORING_PROJECT_DEFAULT_SCORING_STRATEGY_CONFIGURATION)%'
+
+    DEFAULT_ALLOWED_MAXIMUM_NUMBER_OF_TASKS: 10000
+    scoring.allowed_maximum_number_of_tasks: '%env(int:default:DEFAULT_ALLOWED_MAXIMUM_NUMBER_OF_TASKS:ALLOWED_MAXIMUM_NUMBER_OF_TASKS)%'
+
+    cache.redis.namespace: '%env(default:cache.redis.namespace.default:REDIS_CACHE_NAMESPACE)%'
+    cache.redis.namespace.default: 'ms_be'
+    ai.api.url: '%env(resolve:AI_API_URL)%'
+    content.api.url: '%env(resolve:CONTENT_API_URL)%'
+    dynamic_query.api.url: '%env(resolve:DYNAMIC_QUERY_API_URL)%'
+
+    DEFAULT_ELASTICSEARCH_HOST: 'localhost'
+    DEFAULT_ELASTICSEARCH_PORT: 443
+    DEFAULT_DATASTORE_ITEM_RESULTS_INDEX: 'datastore-item-results'
+    elasticsearch.default_host: '%env(string:default:DEFAULT_ELASTICSEARCH_HOST:ELASTICSEARCH_HOST)%'
+    elasticsearch.default_port: '%env(int:default:DEFAULT_ELASTICSEARCH_PORT:ELASTICSEARCH_PORT)%'
+    datastore.default_item_results_index: '%env(string:default:DEFAULT_DATASTORE_ITEM_RESULTS_INDEX:DATASTORE_ITEM_RESULTS_INDEX)%'
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        public: false
+        bind:
+            $applicationDebug: '%env(resolve:APP_DEBUG)%'
+            $doctrineDefaultLimit: '%doctrine.default_limit%'
+            $doctrinePersistenceBatchSize: '%doctrine.persistence_batch_size%'
+            $categoryPrefix: '%app.item.category_prefix%'
+            $solarDeliverBaseUrl: '%solar.deliver.base_url%'
+            $scoringProjectAutomaticallyLinked: '%scoring_project.automatically_linked%'
+            $scoringProjectDefaultAssignmentStrategy: '%scoring_project.default_assignment_strategy%'
+            $scoringProjectDefaultScoringStrategy: '%scoring_project.default_scoring_strategy%'
+            $scoringProjectDefaultScoringStrategyConfiguration: '%scoring_project.default_scoring_strategy_configuration%'
+            $aiApiUrl: '%ai.api.url%'
+            $contentApiUrl: '%content.api.url%'
+            $dynamicQueryApiUrl: '%dynamic_query.api.url%'
+
+    _instanceof:
+        App\EventSubscriber\RequestSubscriberFilter\RequestFilterInterface:
+            tags:
+                - { name: 'app.request_subscriber_filter' }
+        App\Lti\Payload\Processor\LtiPayloadProcessorInterface:
+            tags:
+                - { name: 'app.lti1p3.payload_processor' }
+        App\Lti\Generator\LtiLinkGeneratorInterface:
+            tags:
+                - { name: 'app.lti.review.link_generator' }
+
+    App\:
+        resource: '../src/*'
+        exclude:
+            - '../src/{DependencyInjection,Domain,Model,Tests,Kernel.php}'
+            - '../src/**/*Exception.php'
+
+    App\Action\:
+        resource: '../src/Action'
+        tags: [ 'controller.service_arguments' ]
+
+    App\EventSubscriber\TaskCacheInvalidationSubscriber:
+        tags: [ 'doctrine.event_subscriber' ]
+
+    App\MessageHandler\Command\:
+        resource: '../src/MessageHandler/Command'
+        autoconfigure: false
+        tags:
+            - { name: messenger.message_handler }
+
+    App\MessageHandler\Event\:
+        resource: '../src/MessageHandler/Event'
+        autoconfigure: false
+        tags:
+            - { name: messenger.message_handler }
+
+    App\MessageHandler\Command\CreateLtiTasksCommandHandler:
+        tags:
+            - { name: messenger.message_handler, handles: App\Domain\Message\Command\CreateLtiTasksCommand }
+
+    App\MessageHandler\Command\CreateDeliveryItemsCommandHandler:
+        tags:
+            - { name: messenger.message_handler, handles: OAT\Library\GraderMessengerBridge\Message\Command\CreateDeliveryCommand }
+
+    App\MessageHandler\Command\CreateResponsesCommandHandler:
+        tags:
+            - { name: messenger.message_handler, handles: OAT\Library\GraderMessengerBridge\Message\Command\CreateResponsesCommand }
+
+    App\EventSubscriber\RequestSubscriber:
+        arguments:
+            $filters: !tagged { tag: 'app.request_subscriber_filter' }
+        tags:
+            - { name: 'monolog.logger', channel: 'http' }
+
+    App\Logger\LtiPayloadNormalizer:
+        tags:
+            - { name: monolog.processor }
+
+    App\Lti\Payload\Processor\LtiPayloadProcessorRegistry:
+        arguments:
+            $ltiPayloadProcessors: !tagged_iterator { tag: 'app.lti1p3.payload_processor', default_priority_method: getPriority }
+
+    App\Lti\Payload\Processor\Validator\CustomClaimValidator:
+        arguments:
+            $allowedMaximumNumberOfTasks: '%scoring.allowed_maximum_number_of_tasks%'
+
+    App\Lti\Generator\LtiLinkGeneratorRegistry:
+        arguments:
+            $generators: !tagged_iterator { tag: 'app.lti.review.link_generator' }
+
+    DoctrineMigrationsDiffListener:
+        class: App\Doctrine\EngineBundle\MigrationsEventSubscriber
+        tags:
+            - { name: doctrine.event_subscriber, connection: default }
+
+    Google\Auth\Credentials\GCECredentials: ~
+    Google\Cloud\Core\ServiceBuilder: ~
+
+    Google\Cloud\PubSub\PubSubClient:
+        factory: [ '@Google\Cloud\Core\ServiceBuilder', 'pubsub' ]
+        arguments:
+            $config:
+                transport: 'grpc'
+                projectId: '%env(GOOGLE_CLOUD_PROJECT)%'
+                credentialsFetcher: '@Google\Auth\Credentials\GCECredentials'
+                scopes: [ 'https://www.googleapis.com/auth/cloud-platform' ]
+
+    PetitPress\GpsMessengerBundle\Transport\GpsTransportFactory:
+        tags: [ messenger.transport_factory ]
+        class: App\Messenger\Transport\GpsTransportFactory
+        arguments:
+            $pubSubClient: '@Google\Cloud\PubSub\PubSubClient'
+            $gpsConfigurationResolver: '@PetitPress\GpsMessengerBundle\Transport\GpsConfigurationResolverInterface'
+
+    kamermans\OAuth2\Persistence\TokenPersistenceInterface:
+        class: kamermans\OAuth2\Persistence\NullTokenPersistence
+
+    App\EventListener\Doctrine\PreventIdUpdateEventListener:
+        tags:
+            - { name: doctrine.event_listener, event: preUpdate }
+
+    Psr\Http\Client\ClientInterface:
+        alias: GuzzleHttp\ClientInterface
+
+    App\Service\ElasticSearch\ElasticSearchService:
+        arguments:
+            $host: '%env(default:elasticsearch.default_host:ELASTICSEARCH_HOST)%'
+            $port: '%env(default:elasticsearch.default_port:ELASTICSEARCH_PORT)%'
+            $apiKey: '%env(default::ELASTICSEARCH_API_KEY)%'
+
+    App\Command\Scores\Reconcile\ManualScoringReconciliation\ManualScoringReconciliation:
+        arguments:
+            $dataStoreItemResultsIndex: '%env(default:datastore.default_item_results_index:DATASTORE_ITEM_RESULTS_INDEX)%'

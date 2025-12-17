@@ -1,0 +1,10 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: string
+description: Status of a Scoring Project. Visible only for a Workflow User.
+enum:
+    - active
+    - inactive
+example: active

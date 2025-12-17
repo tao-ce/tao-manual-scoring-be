@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Request contains invalid parameters
+content:
+    application/json:
+        schema:
+            oneOf:
+                - $ref: '../schemas/Error.yml'
+                - $ref: '../schemas/ExchangeTokenError.yml'

@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: array
+nullable: false
+items:
+    type: object
+    required:
+        - highlighted
+    properties:
+        highlighted:
+            type: boolean
+        groupId:
+            oneOf:
+                -   type: string
+                -   type: integer
+        c:
+            oneOf:
+                -   type: string
+                -   type: integer
+        inlineRanges:
+            type: array
+            items:
+                type: object
+                properties:
+                    groupId:
+                        oneOf:
+                            -   type: string
+                            -   type: integer
+                    c:
+                        oneOf:
+                            -   type: string
+                            -   type: integer
+                    startOffset:
+                        type: integer
+                    endOffset:
+                        type: integer

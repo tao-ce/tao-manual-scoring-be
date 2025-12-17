@@ -1,0 +1,874 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+openapi: 3.0.0
+
+info:
+    version: 2.1.1
+    title: Manual Scoring BE API
+    description: API specifications for integration between TAO, Scoring Service and Manual Scoring FE
+
+paths:
+    /api/v1/auth/token/create:
+        post:
+            summary: Generates JWT for user by given credentials
+            description: Performs authentication and returns a auth token and refresh token
+            operationId: CreateToken
+            tags:
+                - Auth
+            requestBody:
+                $ref: '#/components/requestBodies/PostCreateTokenRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/AuthTokensResponse'
+                400:
+                    description: User specified credentials of invalid format
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                401:
+                    description: User cannot be authenticated using specified credentials
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/auth/token/exchange:
+        post:
+            summary: Exchange session token for JWT one
+            description: Exchange session token for JWT token and recieve additional data
+            operationId: ExchangeToken
+            tags:
+                - Auth
+            requestBody:
+                $ref: '#/components/requestBodies/PostExchangeTokenRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/ExchangeTokenResponse'
+                400:
+                    $ref: '#/components/responses/ExchangeTokenErrorResponse'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/auth/token/refresh:
+        post:
+            summary: Refresh user access token using refresh token
+            description: Returns a fresh valid set of tokens for the user
+            operationId: RefreshToken
+            tags:
+                - Auth
+            requestBody:
+                $ref: '#/components/requestBodies/PostRefreshTokenRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/AuthTokensResponse'
+                400:
+                    description: Refresh token is missing in request body
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                401:
+                    description: Token can't be refreshed. User should be redirected to the login page
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Error'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/auth/password/validate:
+        post:
+            summary: Validates password
+            description: Validates password
+            operationId: ValidatePassword
+            tags:
+                - Auth
+            requestBody:
+                $ref: '#/components/requestBodies/PostValidatePasswordRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/ValidatePasswordResponse'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/auth/{tenant}/users/{username}:
+        get:
+            summary: Returns details of a single user by tenant id and username
+            description: Returns details of a single user for internal purposes
+            tags:
+                - User
+            responses:
+                200:
+                    $ref: '#/components/responses/GetTenantUserResponse'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/deliveries:
+        get:
+            summary: Returns all existing deliveries in the system
+            operationId: GetDeliveries
+            security:
+                - BearerJwt: []
+            tags:
+                - Delivery
+            parameters:
+                - $ref: '#/components/parameters/IsLinkedQueryParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetDeliveriesResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+        post:
+            summary: Creates new Delivery
+            operationId: PostDelivery
+            security:
+                - OAuth2Firewall:
+                      - 'delivery:post'
+            tags:
+                - Delivery
+            requestBody:
+                $ref: '#/components/requestBodies/PostDeliveryRequestBody'
+            responses:
+                201:
+                    $ref: '#/components/responses/PostDeliveryResponse'
+                400:
+                    $ref: '#/components/responses/BadRequestError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/deliveries-lti:
+        get:
+            summary: Returns all deliveries related to user LTI
+            operationId: GetDeliveriesLti
+            security:
+                - BearerJwt: []
+            tags:
+                - Delivery
+            responses:
+                200:
+                    $ref: '#/components/responses/GetDeliveriesResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/deliveries/{deliveryId}:
+        get:
+            summary: Returns detailed information about a single delivery
+            description: Returns an information about particular delivery belonging to the issuer of the JWT token
+            operationId: GetDelivery
+            security:
+                - BearerJwt: []
+            tags:
+                - Delivery
+            parameters:
+                - $ref: '#/components/parameters/DeliveryIdPathParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetDeliveryResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/enrollments/{enrollmentId}:
+        delete:
+            summary: Deletes enrollment
+            operationId: DeleteEnrollment
+            security:
+                - BearerJwt: []
+            tags:
+                - Enrollment
+            parameters:
+                - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+            responses:
+                204:
+                    description: Enrollment successfully deleted
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+        patch:
+            summary: Updates single enrollment
+            operationId: PatchEnrollment
+            security:
+                - BearerJwt: []
+            tags:
+                - Enrollment
+            parameters:
+                - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+            requestBody:
+                $ref: '#/components/requestBodies/PatchEnrollmentRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/PatchEnrollmentResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/monitoring/scoring-projects/{scoringProjectId}/assignees/{userId}:
+        get:
+            summary: Get the assignee progress detailed information
+            description: Returns a detailed information about particular assignee scoring progress
+            operationId: GetAssigneeProgressDetails
+            security:
+                - BearerJwt: []
+            tags:
+                - Monitoring
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+                - $ref: '#/components/parameters/UserIdPathParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetMonitoringScoringProjectAssigneeProgressDetailsResponse'
+                400:
+                    $ref: '#/components/responses/BadRequestError'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/monitoring/scoring-projects/{scoringProjectId}/assignees:
+        get:
+            summary: Returns progression of all assignees inside a Scoring Project
+            description: Accessible only by any Scoring Project Manager
+            operationId: GetAssigneesProgress
+            security:
+                - BearerJwt: []
+            tags:
+                - Monitoring
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+                - $ref: '#/components/parameters/AssignmentCriterionQueryParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetAssigneesProgressResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/reassignment/enrollments/{enrollmentId}/candidates:
+        get:
+            summary: Get enrollment candidates
+            description: Returns a list of candidades for reassignment of a given enrollment
+            operationId: GetEnrollmentCandidates
+            security:
+                - BearerJwt: []
+            tags:
+                - Reassignment
+            parameters:
+                - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetEnrollmentCandidatesResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/reassignment/reassign-tasks:
+        post:
+            summary: Massive task reassignment
+            description: Reassign tasks from one enrollment to the one or multiple targets
+            operationId: ReassignTasks
+            security:
+                - BearerJwt: []
+            tags:
+                - Reassignment
+            requestBody:
+                $ref: '#/components/requestBodies/PostReassignTasksBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/ReassignmentReport'
+                400:
+                    $ref: '#/components/responses/BadRequestError'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/responses:
+        post:
+            summary: Responses receiving endpoint
+            description: Receives filtered responses from Scoring Service when given delivery was executed
+            operationId: PostResponses
+            security:
+                - OAuth2Firewall:
+                      - 'responses:post'
+            tags:
+                - Response
+            requestBody:
+                $ref: '#/components/requestBodies/PostResponsesRequestBody'
+            responses:
+                202:
+                    description: Responses were accepted by service
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                400:
+                    $ref: '#/components/responses/BadRequestError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/scoring-projects/{scoringProjectId}/deliveries:
+        get:
+            summary: Returns all deliveries belonging to a Scoring Project
+            description: Accessible by any Scoring Project Manager and a Workflow User (only if the user enrolled into)
+            operationId: GetScoringProjectDeliveries
+            security:
+                - BearerJwt: []
+            tags:
+                - Scoring Project
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetScoringProjectDeliveriesResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/scoring-projects/{scoringProjectId}/enrollments:
+        get:
+            summary: Returns all enrollments belonging to a Scoring Project
+            description: Accessible by any Scoring Project Manager
+            operationId: GetScoringProjectEnrollments
+            security:
+                - BearerJwt: []
+            tags:
+                - Scoring Project
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetScoringProjectEnrollmentsResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/scoring-projects/{scoringProjectId}/link-delivery:
+        post:
+            summary: Action to link Delivery entity to Scoring Project
+            description: Accessible by any Scoring Project Manager
+            operationId: LinkDeliveryToScoringProject
+            security:
+                - BearerJwt: []
+            tags:
+                - Scoring Project
+                - Delivery
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+            requestBody:
+                $ref: '#/components/requestBodies/LinkDeliveryToScoringProjectRequestBody'
+            responses:
+                204:
+                    description: Delivery successfully linked to target Scoring Project
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                409:
+                    $ref: '#/components/responses/ConflictError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/scoring-violations:
+        post:
+            summary: Action to create Scoring Violation
+            operationId: PostScoringViolationAction
+            security:
+                - BearerJwt: []
+            tags:
+                - Scoring Violation
+            requestBody:
+                $ref: '#/components/requestBodies/PostScoringViolationRequestBody'
+            responses:
+                201:
+                    description: Scoring Violation was successfully created
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                409:
+                    $ref: '#/components/responses/ConflictError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/scoring-projects/{scoringProjectId}/unlink-delivery:
+        post:
+            summary: Action to unlink Delivery from Scoring Project
+            description: Accessible by any Scoring Project Manager
+            operationId: UnlinkDeliveryFromScoringProject
+            security:
+                - BearerJwt: []
+            tags:
+                - Scoring Project
+                - Delivery
+            parameters:
+                - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+            requestBody:
+                $ref: '#/components/requestBodies/UnlinkDeliveryFromScoringProjectRequestBody'
+            responses:
+                204:
+                    description: Delivery successfully unlinked
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                409:
+                    $ref: '#/components/responses/ConflictError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/tasks/{taskId}:
+        get:
+            summary: Returns a single task
+            description: Returns a single task which belongs to the issuer of the JWT token
+            operationId: GetTask
+            security:
+                - BearerJwt: []
+            tags:
+                - Task
+            parameters:
+                - $ref: '#/components/parameters/TaskIdPathParameter'
+                - $ref: '#/components/parameters/TaskLocaleQueryParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetTaskResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+        patch:
+            summary: Updates a single task
+            description: Updates a single task which belongs to the issuer of the JWT token
+            operationId: PatchTask
+            security:
+                - BearerJwt: []
+            tags:
+                - Task
+            parameters:
+                - $ref: '#/components/parameters/TaskIdPathParameter'
+            requestBody:
+                $ref: '#/components/requestBodies/PatchTaskRequestBody'
+            responses:
+                200:
+                    $ref: '#/components/responses/PatchTaskResponse'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/tasks:
+        get:
+            summary: Returns all unsubmitted task
+            description: Returns all unsubmitted task which belong to the issuer of the JWT token
+            operationId: GetTasks
+            security:
+                - BearerJwt: []
+            tags:
+                - Task
+            parameters:
+                - $ref: '#/components/parameters/BookmarkedQueryParameter'
+                - $ref: '#/components/parameters/DeliveryIdQueryParameter'
+                - $ref: '#/components/parameters/ItemIdQueryParameter'
+                - $ref: '#/components/parameters/LimitQueryParameter'
+                - $ref: '#/components/parameters/OffsetQueryParameter'
+                - $ref: '#/components/parameters/SelectedTaskIdQueryParameter'
+                - $ref: '#/components/parameters/SortedByQueryParameter'
+                - $ref: '#/components/parameters/TaskStatusQueryParameter'
+                - $ref: '#/components/parameters/TaskTypeQueryParameter'
+            responses:
+                200:
+                    $ref: '#/components/responses/GetTasksResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/deliveries/{deliveryId}/tasks/submit:
+        post:
+            summary: Submits scored tasks belonging to a delivery
+            description: Submits the specified type of scored tasks which belong to the issuer of the JWT token and the specified delivery
+            operationId: PostTasks
+            security:
+                - BearerJwt: []
+            tags:
+                - Task
+            parameters:
+                - $ref: '#/components/parameters/DeliveryIdPathParameter'
+            requestBody:
+                $ref: '#/components/requestBodies/PostTasksRequestBody'
+            responses:
+                202:
+                    description: Submit request accepted and handled
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                400:
+                    $ref: '#/components/responses/BadRequestError'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/users/{userId}:
+        delete:
+            summary: Deletes user
+            operationId: DeleteUser
+            security:
+                - BearerJwt: []
+            tags:
+                - User
+            parameters:
+                - $ref: '#/components/parameters/UserIdPathParameter'
+            responses:
+                204:
+                    description: User successfully deleted
+                    content:
+                        application/json:
+                            schema:
+                                default: null
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/users:
+        get:
+            summary: Returns a list of users
+            description: Returns a list of available workflow users at the same tenant as JWT owner belongs to
+            operationId: GetUsers
+            security:
+                - BearerJwt: []
+            tags:
+                - User
+            responses:
+                200:
+                    $ref: '#/components/responses/GetUsersResponse'
+                401:
+                    $ref: '#/components/responses/UnauthorizedError'
+                403:
+                    $ref: '#/components/responses/ForbiddenError'
+                500:
+                    $ref: '#/components/responses/InternalServerError'
+    /api/v1/portal/is-delivery-exist/{taoDeliveryId}:
+        post:
+            summary: Returns that the given delivery exists or not
+            description: Returns that the delivery with the given TAO identifier exists or not for the given tenant
+            operationId: IsDeliveryExistAction
+            security:
+                - BearerJwt: []
+            parameters:
+                - $ref: '#/components/parameters/TaoDeliveryIdPathParameter'
+            tags:
+                - Portal
+            responses:
+                200:
+                    $ref: '#/components/responses/IsDeliveryExistActionResponse'
+                404:
+                    $ref: '#/components/responses/NotFoundError'
+components:
+    parameters:
+        AssignedQueryParameter:
+            $ref: './components/parameters/AssignedQueryParameter.yml'
+        AssignmentCriterionQueryParameter:
+            $ref: './components/parameters/AssignmentCriterionQueryParameter.yml'
+        BookmarkedQueryParameter:
+            $ref: './components/parameters/BookmarkedQueryParameter.yml'
+        DeliveryIdPathParameter:
+            $ref: './components/parameters/DeliveryIdPathParameter.yml'
+        DeliveryIdQueryParameter:
+            $ref: './components/parameters/DeliveryIdQueryParameter.yml'
+        EnrollmentIdPathParameter:
+            $ref: './components/parameters/EnrollmentIdPathParameter.yml'
+        IsLinkedQueryParameter:
+            $ref: './components/parameters/IsLinkedQueryParameter.yml'
+        ItemIdQueryParameter:
+            $ref: './components/parameters/ItemIdQueryParameter.yml'
+        LimitQueryParameter:
+            $ref: './components/parameters/LimitQueryParameter.yml'
+        OffsetQueryParameter:
+            $ref: './components/parameters/OffsetQueryParameter.yml'
+        ScorerQueryParameter:
+            $ref: './components/parameters/ScorerQueryParameter.yml'
+        ScoringProjectIdPathParameter:
+            $ref: './components/parameters/ScoringProjectIdPathParameter.yml'
+        SelectedTaskIdQueryParameter:
+            $ref: './components/parameters/SelectedTaskIdQueryParameter.yml'
+        SortedByQueryParameter:
+            $ref: './components/parameters/SortedByQueryParameter.yml'
+        TaoDeliveryIdQueryParameter:
+            $ref: './components/parameters/TaoDeliveryIdQueryParameter.yml'
+        TaskIdPathParameter:
+            $ref: './components/parameters/TaskIdPathParameter.yml'
+        TaskLocaleQueryParameter:
+            $ref: './components/parameters/TaskLocaleQueryParameter.yml'
+        TaskStatusQueryParameter:
+            $ref: './components/parameters/TaskStatusQueryParameter.yml'
+        TaskTypeQueryParameter:
+            $ref: './components/parameters/TaskTypeQueryParameter.yml'
+        UserIdPathParameter:
+            $ref: './components/parameters/UserIdPathParameter.yml'
+        TaoDeliveryIdPathParameter:
+            $ref: './components/parameters/TaoDeliveryIdPathParameter.yml'
+    requestBodies:
+        LinkDeliveryToScoringProjectRequestBody:
+            $ref: './components/requestBodies/LinkDeliveryToScoringProjectRequestBody.yml'
+        PatchEnrollmentRequestBody:
+            $ref: './components/requestBodies/PatchEnrollmentRequestBody.yml'
+        PatchScoringProjectRequestBody:
+            $ref: './components/requestBodies/PatchScoringProjectRequestBody.yml'
+        PatchTaskRequestBody:
+            $ref: './components/requestBodies/PatchTaskRequestBody.yml'
+        PostCreateTokenRequestBody:
+            $ref: './components/requestBodies/PostCreateTokenRequestBody.yml'
+        PostDeliveryRequestBody:
+            $ref: './components/requestBodies/PostDeliveryRequestBody.yml'
+        PostExchangeTokenRequestBody:
+            $ref: './components/requestBodies/PostExchangeTokenRequestBody.yml'
+        PostReassignTasksBody:
+            $ref: './components/requestBodies/PostReassignTasksBody.yml'
+        PostRefreshTokenRequestBody:
+            $ref: './components/requestBodies/PostRefreshTokenRequestBody.yml'
+        PostResponsesRequestBody:
+            $ref: './components/requestBodies/PostResponsesRequestBody.yml'
+        PostScoringProjectRequestBody:
+            $ref: './components/requestBodies/PostScoringProjectRequestBody.yml'
+        PostScoringViolationRequestBody:
+            $ref: './components/requestBodies/PostScoringViolationRequestBody.yml'
+        PostTasksRequestBody:
+            $ref: './components/requestBodies/PostTasksRequestBody.yml'
+        UnlinkDeliveryFromScoringProjectRequestBody:
+            $ref: './components/requestBodies/UnlinkDeliveryFromScoringProjectRequestBody.yml'
+        PostValidatePasswordRequestBody:
+            $ref: './components/requestBodies/PostValidatePasswordRequestBody.yml'
+    responses:
+        AuthTokensResponse:
+            $ref: './components/responses/AuthTokensResponse.yml'
+        BadRequestError:
+            $ref: './components/responses/BadRequestError.yml'
+        ConflictError:
+            $ref: './components/responses/ConflictError.yml'
+        EnrollmentsImportResponse:
+            $ref: './components/responses/EnrollmentsImportResponse.yml'
+        ErrorResponse:
+            $ref: './components/responses/ErrorResponse.yml'
+        ExchangeTokenResponse:
+            $ref: './components/responses/ExchangeTokenResponse.yml'
+        ExchangeTokenErrorResponse:
+            $ref: './components/responses/ExchangeTokenErrorResponse.yml'
+        ForbiddenError:
+            $ref: './components/responses/ForbiddenError.yml'
+        GetAssigneesProgressResponse:
+            $ref: './components/responses/GetAssigneesProgressResponse.yml'
+        GetDeliveriesResponse:
+            $ref: './components/responses/GetDeliveriesResponse.yml'
+        GetDeliveryResponse:
+            $ref: './components/responses/GetDeliveryResponse.yml'
+        GetEnrollmentCandidatesResponse:
+            $ref: './components/responses/GetEnrollmentCandidatesResponse.yml'
+        GetMonitoringScoringProjectAssigneeProgressDetailsResponse:
+            $ref: './components/responses/GetMonitoringScoringProjectAssigneeProgressDetailsResponse.yml'
+        GetScoringProjectDeliveriesResponse:
+            $ref: './components/responses/GetScoringProjectDeliveriesResponse.yml'
+        GetScoringProjectEnrollmentsResponse:
+            $ref: './components/responses/GetScoringProjectEnrollmentsResponse.yml'
+        GetTaskResponse:
+            $ref: './components/responses/GetTaskResponse.yml'
+        GetTasksResponse:
+            $ref: './components/responses/GetTasksResponse.yml'
+        GetUsersResponse:
+            $ref: './components/responses/GetUsersResponse.yml'
+        InternalServerError:
+            $ref: './components/responses/InternalServerError.yml'
+        NotFoundError:
+            $ref: './components/responses/NotFoundError.yml'
+        PatchEnrollmentResponse:
+            $ref: './components/responses/PatchEnrollmentResponse.yml'
+        PatchTaskResponse:
+            $ref: './components/responses/PatchTaskResponse.yml'
+        PostDeliveryResponse:
+            $ref: './components/responses/PostDeliveryResponse.yml'
+        ReassignmentReport:
+            $ref: './components/responses/ReassignmentReport.yml'
+        UnableToUpdateScoringProjectResponse:
+            $ref: './components/responses/UnableToUpdateScoringProjectResponse.yml'
+        UnauthorizedError:
+            $ref: './components/responses/UnauthorizedError.yml'
+        UsersImportResponse:
+            $ref: './components/responses/UsersImportResponse.yml'
+        ValidatePasswordResponse:
+            $ref: './components/responses/ValidatePasswordResponse.yml'
+        GetTenantUserResponse:
+            $ref: './components/responses/GetTenantUserResponse.yml'
+        IsDeliveryExistActionResponse:
+            $ref: './components/responses/IsDeliveryExistActionResponse.yml'
+    schemas:
+        Assigned:
+            $ref: './components/schemas/Assigned.yml'
+        AssignmentCriterion:
+            $ref: './components/schemas/AssignmentCriterion.yml'
+        Bookmarked:
+            $ref: './components/schemas/Bookmarked.yml'
+        CategoryWithUnassignedTasksCounts:
+            $ref: './components/schemas/CategoryWithUnassignedTasksCounts.yml'
+        DeliveriesForWorkflowUser:
+            $ref: './components/schemas/DeliveriesForWorkflowUser.yml'
+        DeliveryDetails:
+            $ref: './components/schemas/DeliveryDetails.yml'
+        DeliveryForSPM:
+            $ref: './components/schemas/DeliveryForSPM.yml'
+        DeliveryId:
+            $ref: './components/schemas/DeliveryId.yml'
+        DeliveryNumItemAttempts:
+            $ref: './components/schemas/DeliveryNumItemAttempts.yml'
+        DeliveryWorkProgress:
+            $ref: './components/schemas/DeliveryWorkProgress.yml'
+        EnrollmentAssignmentCriterion:
+            $ref: './components/schemas/EnrollmentAssignmentCriterion.yml'
+        EnrollmentForList:
+            $ref: './components/schemas/EnrollmentForList.yml'
+        EnrollmentId:
+            $ref: './components/schemas/EnrollmentId.yml'
+        EnrollmentRole:
+            $ref: './components/schemas/EnrollmentRole.yml'
+        Error:
+            $ref: './components/schemas/Error.yml'
+        ExchangeTokenError:
+            $ref: './components/schemas/ExchangeTokenError.yml'
+        Highlights:
+            $ref: './components/schemas/Highlights.yml'
+        IsLinked:
+            $ref: './components/schemas/IsLinked.yml'
+        ItemDetails:
+            $ref: './components/schemas/ItemDetails.yml'
+        ItemDetailsForSPM:
+            $ref: './components/schemas/ItemDetailsForSPM.yml'
+        ItemDetailsForWorkflowUser:
+            $ref: './components/schemas/ItemDetailsForWorkflowUser.yml'
+        ItemId:
+            $ref: './components/schemas/ItemId.yml'
+        Limit:
+            $ref: './components/schemas/Limit.yml'
+        Offset:
+            $ref: './components/schemas/Offset.yml'
+        OutcomeDeclaration:
+            $ref: './components/schemas/OutcomeDeclaration.yml'
+        OutcomeDeclarationCore:
+            $ref: './components/schemas/OutcomeDeclarationCore.yml'
+        OutcomeDeclarationMinimal:
+            $ref: './components/schemas/OutcomeDeclarationMinimal.yml'
+        ProgressInformationByStatuses:
+            $ref: './components/schemas/ProgressInformationByStatuses.yml'
+        Scorer:
+            $ref: './components/schemas/Scorer.yml'
+        ScoringProjectAssignmentStrategy:
+            $ref: './components/schemas/ScoringProjectAssignmentStrategy.yml'
+        ScoringProjectEndDate:
+            $ref: './components/schemas/ScoringProjectEndDate.yml'
+        ScoringProjectEntity:
+            $ref: './components/schemas/ScoringProjectEntity.yml'
+        ScoringProjectForList:
+            $ref: './components/schemas/ScoringProjectForList.yml'
+        ScoringProjectId:
+            $ref: './components/schemas/ScoringProjectId.yml'
+        ScoringProjectName:
+            $ref: './components/schemas/ScoringProjectName.yml'
+        ScoringProjectScoringStrategy:
+            $ref: './components/schemas/ScoringProjectScoringStrategy.yml'
+        ScoringProjectScoringStrategyConfig:
+            $ref: './components/schemas/ScoringProjectScoringStrategyConfig.yml'
+        ScoringProjectStartDate:
+            $ref: './components/schemas/ScoringProjectStartDate.yml'
+        ScoringProjectStatus:
+            $ref: './components/schemas/ScoringProjectStatus.yml'
+        ScoringProjectUpdate:
+            $ref: './components/schemas/ScoringProjectUpdate.yml'
+        SortedBy:
+            $ref: './components/schemas/SortedBy.yml'
+        TaoDeliveryId:
+            $ref: './components/schemas/TaoDeliveryId.yml'
+        Task:
+            $ref: './components/schemas/Task.yml'
+        TaskCore:
+            $ref: './components/schemas/TaskCore.yml'
+        TaskEnrollment:
+            $ref: './components/schemas/TaskEnrollment.yml'
+        TaskId:
+            $ref: './components/schemas/TaskId.yml'
+        TaskMeta:
+            $ref: './components/schemas/TaskMeta.yml'
+        TaskStatus:
+            $ref: './components/schemas/TaskStatus.yml'
+        TaskType:
+            $ref: './components/schemas/TaskType.yml'
+        UpdateTask:
+            $ref: './components/schemas/UpdateTask.yml'
+        UserAccessToken:
+            $ref: './components/schemas/UserAccessToken.yml'
+        UserId:
+            $ref: './components/schemas/UserId.yml'
+        UserRefreshToken:
+            $ref: './components/schemas/UserRefreshToken.yml'
+    securitySchemes:
+        BearerJwt:
+            $ref: './components/securitySchemes/BearerJwt.yml'
+        OAuth2Firewall:
+            $ref: './components/securitySchemes/OAuth2Firewall.yml'

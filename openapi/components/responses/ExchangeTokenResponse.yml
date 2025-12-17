@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Set of user access and refresh tokens with additional instructions data
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - _meta
+                - data
+            properties:
+                _meta:
+                    type: object
+                    required:
+                        - deliveryId
+                        - testTakerIds
+                    properties:
+                        deliveryId:
+                            $ref: '../schemas/TaoDeliveryId.yml'
+                        testTakerIds:
+                            type: array
+                            description: The test takers identifiers for scoring
+                            items:
+                                type: string
+                                description: Test taker identifier
+                                example: https://host.example/ontologies/tao.rdf#identifier
+                        taskId:
+                            $ref: '../schemas/TaskId.yml'
+                        internalDeliveryId:
+                            $ref: '../schemas/DeliveryId.yml'
+                        ltiResourceLink:
+                            type: string
+                            description: The return link
+                            example: https://host.example
+                        ltiResourceLabel:
+                            type: string
+                            description: The return link label
+                        language:
+                            type: string
+                            description: The language of the interface
+                            example: en-GB
+                data:
+                    type: object
+                    required:
+                        - accessToken
+                        - refreshToken
+                    properties:
+                        accessToken:
+                            $ref: '../schemas/UserAccessToken.yml'
+                        refreshToken:
+                            $ref: '../schemas/UserRefreshToken.yml'

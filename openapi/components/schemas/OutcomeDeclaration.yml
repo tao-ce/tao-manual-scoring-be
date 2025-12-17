@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+    - interpretation
+    - longInterpretation
+    - minimumValue
+    - maximumValue
+properties:
+    interpretation:
+        type: string
+        nullable: true
+    longInterpretation:
+        type: string
+        nullable: true
+    minimumValue:
+        type: integer
+    maximumValue:
+        type: integer

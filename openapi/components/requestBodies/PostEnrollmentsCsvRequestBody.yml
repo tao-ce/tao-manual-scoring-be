@@ -1,0 +1,51 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Body of CSV file import post request
+required: true
+content:
+    multipart/form-data:
+        schema:
+            type: object
+            required:
+                - tenantId
+                - scoringProjectId
+                - dataFile
+            properties:
+                tenantId:
+                    type: string
+                    example: construct-1
+                scoringProjectId:
+                    type: integer
+                    description: A Scoring Project identifier necessary for assignments import. It's not beeing used for users (but still it's required).
+                    example: 1
+                dataFile:
+                    type: string
+                    format: binary
+                previewedEnrollments:
+                    type: array
+                    description: List of enrollments with pre-calculated workload information
+                    items:
+                        type: object
+                        required:
+                            - username
+                            - role
+                            - criterion
+                            - workload
+                        properties:
+                            username:
+                                type: string
+                                example: johndoe
+                            role:
+                                type: string
+                                example: scorer
+                            criterion:
+                                type: string
+                                example: category-1
+                            workload:
+                                type: integer
+                                example: 50
+        encoding:
+            dataFile:
+                contentType: text/csv

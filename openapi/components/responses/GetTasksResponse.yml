@@ -1,0 +1,66 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: List of tasks
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - _pagination
+                - data
+            properties:
+                _pagination:
+                    type: object
+                    required:
+                        - limit
+                        - offset
+                        - numTotal
+                    properties:
+                        limit:
+                            type: integer
+                        offset:
+                            type: integer
+                        numTotal:
+                            type: integer
+                            example: 123
+                            description: Total number of available tasks independent on limit and offset
+                data:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - note
+                            - itemId
+                            - outcomeDeclarations
+                            - totalScore
+                        properties:
+                            id:
+                                type: integer
+                            note:
+                                type: string
+                                nullable: true
+                            itemId:
+                                type: string
+                            outcomeDeclarations:
+                                type: array
+                                items:
+                                    allOf:
+                                        - $ref: '../schemas/OutcomeDeclarationCore.yml'
+                                        - $ref: '../schemas/OutcomeDeclaration.yml'
+                            totalScore:
+                                type: object
+                                required:
+                                    - value
+                                    - maximumValue
+                                properties:
+                                    value:
+                                        type: integer
+                                        description: Current total score
+                                        example: 12
+                                    maximumValue:
+                                        type: integer
+                                        description: Maximum available total score
+                                        example: 20

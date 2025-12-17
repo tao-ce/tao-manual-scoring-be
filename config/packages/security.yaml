@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+security:
+    enable_authenticator_manager: true
+    erase_credentials: false
+
+    firewalls:
+        dev:
+            pattern: ^/(_(profiler|wdt)|css|images|js)/
+            security: false
+        non_user_facing_path:
+            pattern: ^/api/v1/(portal|lti1p3|tenant-configuration)$
+            methods: [ POST ]
+            stateless: true
+            custom_authenticators:
+                - App\Security\Authenticator\EnvironmentManagementAuthenticator
+        user_facing_paths:
+            pattern: ^/api/v1/(deliveries-lti|tasks|ai|delivery-execution-scoring)
+            stateless: true
+            custom_authenticators:
+                - App\Security\Authenticator\EnvironmentManagementUserAuthenticator
+        main:
+            lazy: true
+
+    access_control:
+        - { path: '^/api/v1/deliveries-lti', methods: GET, roles: ROLE_LTI_USER }
+        - { path: '^/api/v1/tasks', methods: [ GET, POST, PATCH ], roles: ROLE_LTI_USER }
+        - { path: '^/api/v1/delivery-execution-scoring', methods: [ POST, PATCH ], roles: ROLE_LTI_USER }
+        - { path: '^/api/v1/ai/suggestion', methods: [ GET, POST, PATCH ], roles: ROLE_LTI_USER }

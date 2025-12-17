@@ -1,0 +1,88 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Task
+required:
+    - id
+    - status
+    - bookmarked
+    - outcomeDeclarations
+    - test
+    - item
+properties:
+    id:
+        type: integer
+    status:
+        $ref: '../schemas/TaskStatus.yml'
+    bookmarked:
+        type: boolean
+        nullable: true
+        maxLength: 500
+    outcomeDeclarations:
+        type: array
+        items:
+            $ref: '../schemas/OutcomeDeclaration.yml'
+    test:
+        type: object
+        required:
+            - title
+        properties:
+            title:
+                type: string
+    item:
+        type: object
+        required:
+            - qtiIdentifier
+            - title
+        properties:
+            qtiIdentifier:
+                type: string
+            title:
+                type: string
+    ltiItemPreviewerLink:
+        type: object
+        required:
+            - url
+            - parameters
+        properties:
+            url:
+                type: string
+            parameters:
+                type: object
+                required:
+                    - lti_message_type
+                    - lti_version
+                    - oauth_callback
+                    - oauth_consumer_key
+                    - oauth_nonce
+                    - oauth_signature_method
+                    - oauth_timestamp
+                    - oauth_version
+                    - resource_link_id
+                    - roles
+                    - user_id
+                properties:
+                    lti_message_type:
+                        type: string
+                    lti_version:
+                        type: string
+                    oauth_callback:
+                        type: string
+                    oauth_consumer_key:
+                        type: string
+                    oauth_nonce:
+                        type: string
+                    oauth_signature_method:
+                        type: string
+                    oauth_timestamp:
+                        type: integer
+                    oauth_version:
+                        type: string
+                    resource_link_id:
+                        type: string
+                    roles:
+                        type: string
+                    user_id:
+                        type: integer

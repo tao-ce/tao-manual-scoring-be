@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Import users from CSV request body
+required: true
+content:
+    multipart/form-data:
+        schema:
+            type: object
+            required:
+                - tenantId
+                - dataFile
+            properties:
+                tenantId:
+                    type: string
+                    example: construct-1
+                dataFile:
+                    type: string
+                    format: binary

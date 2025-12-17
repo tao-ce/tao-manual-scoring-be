@@ -1,0 +1,30 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+doctrine:
+    dbal:
+        server_version: '12.3'
+        url: '%env(resolve:DATABASE_URL)%'
+        types:
+            outcome_declarations_collection: App\Doctrine\Type\OutcomeDeclarationCollectionType
+            task_score_collection: App\Doctrine\Type\TaskScoreCollectionType
+    orm:
+        auto_generate_proxy_classes: true
+        naming_strategy: doctrine.orm.naming_strategy.underscore_number_aware
+        auto_mapping: true
+        metadata_cache_driver:
+            type: pool
+            pool: doctrine.metadata_cache_pool
+        query_cache_driver:
+            type: pool
+            pool: doctrine.query_cache_pool
+        result_cache_driver:
+            type: pool
+            pool: doctrine.result_cache_driver
+        mappings:
+            App\Domain\Entity:
+                is_bundle: false
+                type: xml
+                dir: '%kernel.project_dir%/config/doctrine'
+                prefix: 'App\Domain\Entity'

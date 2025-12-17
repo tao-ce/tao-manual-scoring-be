@@ -1,0 +1,219 @@
+{
+  "name": "oat-sa/tao-manual-scoring-be",
+  "description": "TAO Manual Scoring Backend",
+  "type": "project",
+  "license": "AGPL-3.0-only OR LicenseRef-TAO-Commercial-License",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/bundle-correlation-ids"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/bundle-grader-messenger-bridge"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/bundle-health-check"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/bundle-oauth2"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/bundle-scoring-engine"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-correlation-ids-http-client"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-correlation-ids-messenger"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-correlation-ids-monolog"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-grader-messenger-bridge"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-health-check"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-oauth2-tenant-management"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-tenant-management"
+    },
+    {
+      "type": "vcs",
+      "url": "https://github.com/oat-sa/lib-qti-package-compilation"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-health-check-cache.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-health-check-google-pub-sub.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-em-php-client.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-em-php-lti-client.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-em-php-lti-events.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/lib-em-php-proto.git"
+    },
+    {
+      "type": "vcs",
+      "url": "git@github.com:oat-sa/bundle-em-client.git"
+    }
+  ],
+  "require": {
+    "php": "^8.0",
+    "ext-ctype": "*",
+    "ext-fileinfo": "*",
+    "ext-iconv": "*",
+    "ext-json": "*",
+    "ext-redis": ">=4.3.0",
+    "composer/package-versions-deprecated": "^1.11",
+    "doctrine/annotations": "^1.0",
+    "doctrine/doctrine-bundle": "^2.7",
+    "doctrine/doctrine-migrations-bundle": "^3.2",
+    "doctrine/orm": "2.16.3",
+    "elasticsearch/elasticsearch": "^8.17",
+    "kamermans/guzzle-oauth2-subscriber": "^1.0",
+    "lcobucci/jwt": "^4.3",
+    "league/flysystem-aws-s3-v3": "^3.3",
+    "league/flysystem-bundle": "^3.3",
+    "nelmio/cors-bundle": "^2.0",
+    "nesbot/carbon": "^2.28",
+    "oat-sa/bundle-correlation-ids": "^0.5.0",
+    "oat-sa/bundle-em-client": "^3.0.10",
+    "oat-sa/bundle-grader-messenger-bridge": "^3.0",
+    "oat-sa/bundle-health-check": "^2.1",
+    "oat-sa/bundle-lti1p3": "^8.0.0",
+    "oat-sa/bundle-scoring-engine": "^0.4.0",
+    "oat-sa/lib-correlation-ids-guzzle": "^0.3.0",
+    "oat-sa/lib-correlation-ids-http-client": "^0.3.0",
+    "oat-sa/lib-correlation-ids-messenger": "^0.3.0",
+    "oat-sa/lib-correlation-ids-monolog": "^0.3.0",
+    "oat-sa/lib-em-php-client": "^3.0",
+    "oat-sa/lib-em-php-lti-client": "^3.0",
+    "oat-sa/lib-em-php-lti-events": "3.0",
+    "oat-sa/lib-grader-messenger-bridge": "^3.1",
+    "petitpress/gps-messenger-bundle": "^1.4",
+    "phpdocumentor/reflection-docblock": "^5.3",
+    "phpstan/phpdoc-parser": "^1.2",
+    "ramsey/uuid": "^3.9",
+    "robinvdvleuten/ulid": "^5.0",
+    "symfony/amazon-sqs-messenger": "~6.4.0",
+    "symfony/console": "~6.4.0",
+    "symfony/dotenv": "~6.4.0",
+    "symfony/expression-language": "~6.4.0",
+    "symfony/filesystem": "~6.4.0",
+    "symfony/flex": "^1.3.1",
+    "symfony/framework-bundle": "~6.4.0",
+    "symfony/http-client": "~6.4.0",
+    "symfony/messenger": "~6.4.0",
+    "symfony/mime": "~6.4.0",
+    "symfony/monolog-bundle": "^3.5",
+    "symfony/property-access": "~6.4.0",
+    "symfony/property-info": "~6.4.0",
+    "symfony/psr-http-message-bridge": "~2.3.0",
+    "symfony/runtime": "~6.4.0",
+    "symfony/security-bundle": "~6.4.0",
+    "symfony/serializer": "~6.4.0",
+    "symfony/validator": "~6.4.0",
+    "symfony/yaml": "~6.4.0"
+  },
+  "require-dev": {
+    "ext-sqlite3": "*",
+    "dama/doctrine-test-bundle": "^7.1",
+    "doctrine/doctrine-fixtures-bundle": "^3.4",
+    "phpstan/phpstan": "2.0.x-dev",
+    "phpunit/phpunit": "^9.0",
+    "symfony/browser-kit": "~6.4.0",
+    "symfony/css-selector": "~6.4.0",
+    "symfony/debug-bundle": "~6.4.0",
+    "symfony/phpunit-bridge": "^6.0",
+    "vimeo/psalm": "5.x-dev",
+    "zoltanka/bypass-readonly": "dev-master"
+  },
+  "config": {
+    "preferred-install": {
+      "*": "dist"
+    },
+    "allow-plugins": {
+      "composer/package-versions-deprecated": true,
+      "symfony/flex": true,
+      "symfony/runtime": true,
+      "php-http/discovery": false
+    },
+    "sort-packages": true,
+    "optimize-autoloader": true
+  },
+  "autoload": {
+    "psr-4": {
+      "App\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "App\\Tests\\": "tests/"
+    }
+  },
+  "replace": {
+    "paragonie/random_compat": "2.*",
+    "symfony/polyfill-ctype": "*",
+    "symfony/polyfill-iconv": "*",
+    "symfony/polyfill-php72": "*",
+    "symfony/polyfill-php71": "*",
+    "symfony/polyfill-php70": "*",
+    "symfony/polyfill-php56": "*"
+  },
+  "scripts": {
+    "auto-scripts": {
+      "cache:clear": "symfony-cmd",
+      "assets:install %PUBLIC_DIR%": "symfony-cmd"
+    },
+    "post-install-cmd": [
+      "@auto-scripts"
+    ],
+    "post-update-cmd": [
+      "@auto-scripts"
+    ]
+  },
+  "conflict": {
+    "symfony/symfony": "*"
+  },
+  "extra": {
+    "symfony": {
+      "allow-contrib": false,
+      "require": "~6.4.0"
+    }
+  },
+  "minimum-stability": "dev",
+  "authors": [
+    {
+      "name": "Open Assessment Technologies S.A.",
+      "homepage": "https://www.taotesting.com"
+    }
+  ]
+}

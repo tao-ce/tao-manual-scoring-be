@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+    - error
+properties:
+    error:
+        type: object
+        required:
+            - message
+        properties:
+            message:
+                type: string
+                example: Unable to perform requested action
+            errorCode:
+                type: string
+                description: Machine-friendly error code, which can be used for translation (i18n)
+                example: entity_not_found
+            trace:
+                type: string
+                description: Optional error trace, may be included in response when application debug mode is active
+                example: Long trace message

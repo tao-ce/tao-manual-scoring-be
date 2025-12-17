@@ -1,0 +1,103 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+parameters:
+    # Internal
+    messenger.transport.internal.dsn: '%env(MESSENGER_INTERNAL_DSN)%'
+    messenger.transport.internal.topic: '%env(MESSENGER_INTERNAL_QUEUE_TOPIC)%'
+    messenger.transport.internal.subscription: '%env(MESSENGER_INTERNAL_QUEUE_SUBSCRIPTION)%'
+    messenger.transport.failures.dsn: '%env(MESSENGER_FAILURES_DSN)%'
+    messenger.transport.failures.topic: '%env(MESSENGER_FAILURES_QUEUE_TOPIC)%'
+    messenger.transport.failures.subscription: '%env(MESSENGER_FAILURES_QUEUE_SUBSCRIPTION)%'
+    # Incoming
+    messenger.transport.grader-deliveries.dsn: '%env(MESSENGER_GRADER_DELIVERIES_DSN)%'
+    messenger.transport.grader-deliveries.subscription: '%env(MESSENGER_GRADER_DELIVERIES_QUEUE_SUBSCRIPTION)%'
+    messenger.transport.grader-responses.dsn: '%env(MESSENGER_GRADER_RESPONSES_DSN)%'
+    messenger.transport.grader-responses.subscription: '%env(MESSENGER_GRADER_RESPONSES_QUEUE_SUBSCRIPTION)%'
+    # Outgoing
+    messenger.transport.grader-scores.dsn: '%env(MESSENGER_GRADER_SCORES_DSN)%'
+    messenger.transport.grader-scores.topic: '%env(MESSENGER_GRADER_SCORES_QUEUE_TOPIC)%'
+    messenger.transport.grader-statuses.dsn: '%env(MESSENGER_GRADER_STATUSES_DSN)%'
+    messenger.transport.grader-statuses.topic: '%env(MESSENGER_GRADER_STATUSES_QUEUE_TOPIC)%'
+
+framework:
+    messenger:
+        default_bus: messenger.bus.default
+        serializer:
+            default_serializer: messenger.transport.symfony_serializer
+            symfony_serializer:
+                format: json
+                context: { }
+        failure_transport: failures
+        transports:
+            sync: 'sync://'
+            internal:
+                dsn: '%messenger.transport.internal.dsn%'
+                options:
+                    topic:
+                        name: '%messenger.transport.internal.topic%'
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.internal.subscription%'
+            grader-deliveries:
+                dsn: '%messenger.transport.grader-deliveries.dsn%'
+                serializer: OAT\Bundle\GraderMessengerBridgeBundle\Messenger\Serializer\GraderMessengerSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.grader-deliveries.subscription%'
+            grader-responses:
+                dsn: '%messenger.transport.grader-responses.dsn%'
+                serializer: OAT\Bundle\GraderMessengerBridgeBundle\Messenger\Serializer\GraderMessengerSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.grader-responses.subscription%'
+            grader-scores:
+                dsn: '%messenger.transport.grader-scores.dsn%'
+                serializer: OAT\Bundle\GraderMessengerBridgeBundle\Messenger\Serializer\GraderMessengerSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                    topic:
+                        name: '%messenger.transport.grader-scores.topic%'
+            grader-statuses:
+                dsn: '%messenger.transport.grader-statuses.dsn%'
+                serializer: OAT\Bundle\GraderMessengerBridgeBundle\Messenger\Serializer\GraderMessengerSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                    topic:
+                        name: '%messenger.transport.grader-statuses.topic%'
+            failures:
+                dsn: '%messenger.transport.failures.dsn%'
+                options:
+                    topic:
+                        name: '%messenger.transport.failures.topic%'
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.failures.subscription%'
+        routing:
+            # Internal
+            App\Domain\Message\Event\LtiTasksCreatedEvent: sync
+            App\Domain\Message\Event\SessionTokenCreatedEvent: sync
+            App\Domain\Message\Command\CreateLtiTasksCommand: sync
+            # Incoming
+            OAT\Library\GraderMessengerBridge\Message\Command\CreateDeliveryCommand: grader-deliveries
+            OAT\Library\GraderMessengerBridge\Message\Command\CreateResponsesCommand: grader-responses
+            # Outgoing
+            OAT\Library\GraderMessengerBridge\Message\Command\SendScoresCommand: grader-scores
+            OAT\Library\GraderMessengerBridge\Message\Event\DeliveryExecutionReadyForScoringEvent: grader-statuses
+        buses:
+            messenger.bus.default:
+                default_middleware: allow_no_handlers
+                middleware:
+                    - OAT\Library\CorrelationIdsMessenger\Middleware\CorrelationIdsMiddleware
+                    - App\Messenger\Middleware\RemoveBusNameStampFromNonInternalMessagesMiddleware

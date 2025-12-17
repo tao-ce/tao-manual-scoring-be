@@ -1,0 +1,41 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Information of a delivery for listing by a Scoring Project Manager
+required:
+    - id
+    - taoDeliveryId
+    - testTitle
+    - testQtiIdentifier
+    - receivedTime
+    - numItemAttempts
+    - itemCategories
+    - scoringProjectId
+    - scoringProjectName
+    - scoringProjectAssignmentStrategy
+properties:
+    id:
+        $ref: '../schemas/DeliveryId.yml'
+    taoDeliveryId:
+        $ref: '../schemas/TaoDeliveryId.yml'
+    testTitle:
+        type: string
+    testQtiIdentifier:
+        type: string
+    receivedTime:
+        type: integer
+        example: 1591794752
+    numItemAttempts:
+        $ref: '../schemas/DeliveryNumItemAttempts.yml'
+    itemCategories:
+        type: array
+        items:
+            $ref: '../schemas/CategoryWithUnassignedTasksCounts.yml'
+    scoringProjectId:
+        $ref: '../schemas/ScoringProjectId.yml'
+    scoringProjectName:
+        $ref: '../schemas/ScoringProjectName.yml'
+    scoringProjectAssignmentStrategy:
+        $ref: '../schemas/ScoringProjectAssignmentStrategy.yml'

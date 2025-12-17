@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+    - id
+    - interpretation
+    - longInterpretation
+    - normalMinimum
+    - normalMaximum
+properties:
+    id:
+        type: string
+        example: OUTCOME_1
+    interpretation:
+        type: string
+        example: Outcome Interpretation
+    longInterpretation:
+        type: string
+        nullable: true
+        example: 'http://tao.com/trait/description.pdf'
+    normalMinimum:
+        type: integer
+        example: 0
+    normalMaximum:
+        type: integer
+        example: 15

@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+required: true
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - tenantId
+                - username
+                - password
+            properties:
+                tenantId:
+                    type: string
+                    example: construct-1
+                username:
+                    type: string
+                    example: john-doe
+                password:
+                    type: string
+                    example: secret

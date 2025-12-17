@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Collection of deliveries linked to a Scoring Project
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                data:
+                    type: array
+                    items:
+                        oneOf:
+                            - $ref: '../schemas/DeliveryForSPM.yml'
+                            - $ref: '../schemas/DeliveriesForWorkflowUser.yml'

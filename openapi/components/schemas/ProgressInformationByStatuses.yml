@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+required:
+    - numTasksUnscored
+    - numTasksScored
+    - numTasksSubmitted
+properties:
+    numTasksUnscored:
+        type: integer
+        description: Number of tasks not scored yet
+        example: 12
+    numTasksScored:
+        type: integer
+        description: Number of tasks, scored but not submitted
+        example: 34
+    numTasksSubmitted:
+        type: integer
+        description: Number of submitted tasks
+        example: 56

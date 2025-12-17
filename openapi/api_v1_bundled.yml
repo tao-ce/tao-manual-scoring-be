@@ -1,0 +1,2571 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+openapi: 3.0.0
+info:
+  version: 2.1.1
+  title: Manual Scoring BE API
+  description: 'API specifications for integration between TAO, Scoring Service and Manual Scoring FE'
+paths:
+  /api/v1/auth/token/create:
+    post:
+      summary: Generates JWT for user by given credentials
+      description: Performs authentication and returns a auth token and refresh token
+      operationId: CreateToken
+      tags:
+        - Auth
+      requestBody:
+        $ref: '#/components/requestBodies/PostCreateTokenRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AuthTokensResponse'
+        '400':
+          description: User specified credentials of invalid format
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: User cannot be authenticated using specified credentials
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/auth/token/exchange:
+    post:
+      summary: Exchange session token for JWT one
+      description: Exchange session token for JWT token and recieve additional data
+      operationId: ExchangeToken
+      tags:
+        - Auth
+      requestBody:
+        $ref: '#/components/requestBodies/PostExchangeTokenRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ExchangeTokenResponse'
+        '400':
+          $ref: '#/components/responses/ExchangeTokenErrorResponse'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/auth/token/refresh:
+    post:
+      summary: Refresh user access token using refresh token
+      description: Returns a fresh valid set of tokens for the user
+      operationId: RefreshToken
+      tags:
+        - Auth
+      requestBody:
+        $ref: '#/components/requestBodies/PostRefreshTokenRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/AuthTokensResponse'
+        '400':
+          description: Refresh token is missing in request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: Token can't be refreshed. User should be redirected to the login page
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/deliveries:
+    get:
+      summary: Returns all existing deliveries in the system
+      operationId: GetDeliveries
+      security:
+        - BearerJwt: []
+      tags:
+        - Delivery
+      parameters:
+        - $ref: '#/components/parameters/IsLinkedQueryParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetDeliveriesResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      summary: Creates new Delivery
+      operationId: PostDelivery
+      security:
+        - OAuth2Firewall:
+            - 'delivery:post'
+      tags:
+        - Delivery
+      requestBody:
+        $ref: '#/components/requestBodies/PostDeliveryRequestBody'
+      responses:
+        '201':
+          $ref: '#/components/responses/GetDeliveryResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/deliveries-lti:
+    get:
+      summary: Returns all deliveries related to user LTI
+      operationId: GetDeliveriesLti
+      security:
+        - BearerJwt: []
+      tags:
+        - Delivery
+      responses:
+        '200':
+          $ref: '#/components/responses/GetDeliveriesResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/deliveries/{deliveryId}':
+    get:
+      summary: Returns detailed information about a single delivery
+      description: Returns an information about particular delivery belonging to the issuer of the JWT token
+      operationId: GetDelivery
+      security:
+        - BearerJwt: []
+      tags:
+        - Delivery
+      parameters:
+        - $ref: '#/components/parameters/DeliveryIdPathParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetDeliveryResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/enrollments/{enrollmentId}':
+    delete:
+      summary: Deletes enrollment
+      operationId: DeleteEnrollment
+      security:
+        - BearerJwt: []
+      tags:
+        - Enrollment
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+      responses:
+        '204':
+          description: Enrollment successfully deleted
+          content:
+            application/json:
+              schema:
+                default: null
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      summary: Updates single enrollment
+      operationId: PatchEnrollment
+      security:
+        - BearerJwt: []
+      tags:
+        - Enrollment
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+      requestBody:
+        $ref: '#/components/requestBodies/PatchEnrollmentRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/PatchEnrollmentResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/monitoring/scoring-projects/{scoringProjectId}/assignees/{userId}':
+    get:
+      summary: Get the assignee progress detailed information
+      description: Returns a detailed information about particular assignee scoring progress
+      operationId: GetAssigneeProgressDetails
+      security:
+        - BearerJwt: []
+      tags:
+        - Monitoring
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+        - $ref: '#/components/parameters/UserIdPathParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetMonitoringScoringProjectAssigneeProgressDetailsResponse'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/monitoring/scoring-projects/{scoringProjectId}/assignees':
+    get:
+      summary: Returns progression of all assignees inside a Scoring Project
+      description: Accessible only by any Scoring Project Manager
+      operationId: GetAssigneesProgress
+      security:
+        - BearerJwt: []
+      tags:
+        - Monitoring
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+        - $ref: '#/components/parameters/AssignmentCriterionQueryParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetAssigneesProgressResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/reassignment/enrollments/{enrollmentId}/candidates':
+    get:
+      summary: Get enrollment candidates
+      description: Returns a list of candidades for reassignment of a given enrollment
+      operationId: GetEnrollmentCandidates
+      security:
+        - BearerJwt: []
+      tags:
+        - Reassignment
+      parameters:
+        - $ref: '#/components/parameters/EnrollmentIdPathParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetEnrollmentCandidatesResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/reassignment/reassign-tasks:
+    post:
+      summary: Massive task reassignment
+      description: Reassign tasks from one enrollment to the one or multiple targets
+      operationId: ReassignTasks
+      security:
+        - BearerJwt: []
+      tags:
+        - Reassignment
+      requestBody:
+        $ref: '#/components/requestBodies/PostReassignTasksBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/ReassignmentReport'
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/responses:
+    post:
+      summary: Responses receiving endpoint
+      description: Receives filtered responses from Scoring Service when given delivery was executed
+      operationId: PostResponses
+      security:
+        - OAuth2Firewall:
+            - 'responses:post'
+      tags:
+        - Response
+      requestBody:
+        $ref: '#/components/requestBodies/PostResponsesRequestBody'
+      responses:
+        '202':
+          description: Responses were accepted by service
+          content:
+            application/json:
+              schema:
+                default: null
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/scoring-projects/{scoringProjectId}/deliveries':
+    get:
+      summary: Returns all deliveries belonging to a Scoring Project
+      description: Accessible by any Scoring Project Manager and a Workflow User (only if the user enrolled into)
+      operationId: GetScoringProjectDeliveries
+      security:
+        - BearerJwt: []
+      tags:
+        - Scoring Project
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetScoringProjectDeliveriesResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/scoring-projects/{scoringProjectId}/enrollments':
+    get:
+      summary: Returns all enrollments belonging to a Scoring Project
+      description: Accessible by any Scoring Project Manager
+      operationId: GetScoringProjectEnrollments
+      security:
+        - BearerJwt: []
+      tags:
+        - Scoring Project
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetScoringProjectEnrollmentsResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/scoring-projects/{scoringProjectId}/link-delivery':
+    post:
+      summary: Action to link Delivery entity to Scoring Project
+      description: Accessible by any Scoring Project Manager
+      operationId: LinkDeliveryToScoringProject
+      security:
+        - BearerJwt: []
+      tags:
+        - Scoring Project
+        - Delivery
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+      requestBody:
+        $ref: '#/components/requestBodies/LinkDeliveryToScoringProjectRequestBody'
+      responses:
+        '204':
+          description: Delivery successfully linked to target Scoring Project
+          content:
+            application/json:
+              schema:
+                default: null
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/scoring-violations:
+    post:
+      summary: Action to create Scoring Violation
+      operationId: PostScoringViolationAction
+      security:
+        - BearerJwt: []
+      tags:
+        - Scoring Violation
+      requestBody:
+        $ref: '#/components/requestBodies/PostScoringViolationRequestBody'
+      responses:
+        '201':
+          description: Scoring Violation was successfully created
+          content:
+            application/json:
+              schema:
+                default: null
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/scoring-projects/{scoringProjectId}/unlink-delivery':
+    post:
+      summary: Action to unlink Delivery from Scoring Project
+      description: Accessible by any Scoring Project Manager
+      operationId: UnlinkDeliveryFromScoringProject
+      security:
+        - BearerJwt: []
+      tags:
+        - Scoring Project
+        - Delivery
+      parameters:
+        - $ref: '#/components/parameters/ScoringProjectIdPathParameter'
+      requestBody:
+        $ref: '#/components/requestBodies/UnlinkDeliveryFromScoringProjectRequestBody'
+      responses:
+        '204':
+          description: Delivery successfully unlinked
+          content:
+            application/json:
+              schema:
+                default: null
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '409':
+          $ref: '#/components/responses/ConflictError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/tasks/{taskId}':
+    get:
+      summary: Returns a single task
+      description: Returns a single task which belongs to the issuer of the JWT token
+      operationId: GetTask
+      security:
+        - BearerJwt: []
+      tags:
+        - Task
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPathParameter'
+        - $ref: '#/components/parameters/TaskLocaleQueryParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetTaskResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+    patch:
+      summary: Updates a single task
+      description: Updates a single task which belongs to the issuer of the JWT token
+      operationId: PatchTask
+      security:
+        - BearerJwt: []
+      tags:
+        - Task
+      parameters:
+        - $ref: '#/components/parameters/TaskIdPathParameter'
+      requestBody:
+        $ref: '#/components/requestBodies/PatchTaskRequestBody'
+      responses:
+        '200':
+          $ref: '#/components/responses/PatchTaskResponse'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/tasks:
+    get:
+      summary: Returns all unsubmitted task
+      description: Returns all unsubmitted task which belong to the issuer of the JWT token
+      operationId: GetTasks
+      security:
+        - BearerJwt: []
+      tags:
+        - Task
+      parameters:
+        - $ref: '#/components/parameters/BookmarkedQueryParameter'
+        - $ref: '#/components/parameters/DeliveryIdQueryParameter'
+        - $ref: '#/components/parameters/ItemIdQueryParameter'
+        - $ref: '#/components/parameters/LimitQueryParameter'
+        - $ref: '#/components/parameters/OffsetQueryParameter'
+        - $ref: '#/components/parameters/SelectedTaskIdQueryParameter'
+        - $ref: '#/components/parameters/SortedByQueryParameter'
+        - $ref: '#/components/parameters/TaskStatusQueryParameter'
+        - $ref: '#/components/parameters/TaskTypeQueryParameter'
+      responses:
+        '200':
+          $ref: '#/components/responses/GetTasksResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/deliveries/{deliveryId}/tasks/submit':
+    post:
+      summary: Submits scored tasks belonging to a delivery
+      description: Submits the specified type of scored tasks which belong to the issuer of the JWT token and the specified delivery
+      operationId: PostTasks
+      security:
+        - BearerJwt: []
+      tags:
+        - Task
+      parameters:
+        - $ref: '#/components/parameters/DeliveryIdPathParameter'
+      requestBody:
+        $ref: '#/components/requestBodies/PostTasksRequestBody'
+      responses:
+        '202':
+          description: Submit request accepted and handled
+          content:
+            application/json:
+              schema:
+                default: null
+        '400':
+          $ref: '#/components/responses/BadRequestError'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '404':
+          $ref: '#/components/responses/NotFoundError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  '/api/v1/users/{userId}':
+    delete:
+      summary: Deletes user
+      operationId: DeleteUser
+      security:
+        - BearerJwt: []
+      tags:
+        - User
+      parameters:
+        - $ref: '#/components/parameters/UserIdPathParameter'
+      responses:
+        '204':
+          description: User successfully deleted
+          content:
+            application/json:
+              schema:
+                default: null
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+  /api/v1/users:
+    get:
+      summary: Returns a list of users
+      description: Returns a list of available workflow users at the same tenant as JWT owner belongs to
+      operationId: GetUsers
+      security:
+        - BearerJwt: []
+      tags:
+        - User
+      responses:
+        '200':
+          $ref: '#/components/responses/GetUsersResponse'
+        '401':
+          $ref: '#/components/responses/UnauthorizedError'
+        '403':
+          $ref: '#/components/responses/ForbiddenError'
+        '500':
+          $ref: '#/components/responses/InternalServerError'
+components:
+  parameters:
+    AssignedQueryParameter:
+      in: query
+      name: assigned
+      description: Filter for assigned tasks
+      schema:
+        $ref: '#/components/schemas/Assigned'
+    AssignmentCriterionQueryParameter:
+      in: query
+      name: assignmentCriterion
+      description: Narrow down a list to only assignees eligible to score items by specified criterion
+      schema:
+        $ref: '#/components/schemas/AssignmentCriterion'
+    BookmarkedQueryParameter:
+      in: query
+      name: bookmarked
+      description: Filter for bookmarked tasks
+      schema:
+        $ref: '#/components/schemas/Bookmarked'
+    DeliveryIdPathParameter:
+      in: path
+      name: deliveryId
+      description: Integer delivery ID in local context of MS
+      required: true
+      schema:
+        $ref: '#/components/schemas/DeliveryId'
+    DeliveryIdQueryParameter:
+      in: query
+      name: deliveryId
+      description: Filter by delivery ID
+      schema:
+        $ref: '#/components/schemas/DeliveryId'
+    EnrollmentIdPathParameter:
+      in: path
+      name: enrollmentId
+      description: Integer enrollment ID in local context of MS
+      required: true
+      schema:
+        $ref: '#/components/schemas/EnrollmentId'
+    IsLinkedQueryParameter:
+      in: query
+      name: isLinked
+      description: Whether to return only linked or non-linked deliveries
+      required: false
+      schema:
+        $ref: '#/components/schemas/IsLinked'
+    ItemIdQueryParameter:
+      in: query
+      name: itemId
+      description: Filter by QTI item identifier
+      schema:
+        $ref: '#/components/schemas/ItemId'
+    LimitQueryParameter:
+      in: query
+      name: limit
+      description: Change the number of elements returning by the query
+      schema:
+        $ref: '#/components/schemas/Limit'
+    OffsetQueryParameter:
+      in: query
+      name: offset
+      description: Change the offset of the query
+      schema:
+        $ref: '#/components/schemas/Offset'
+    ScorerQueryParameter:
+      in: query
+      name: scorer
+      description: A username of a scorer
+      schema:
+        $ref: '#/components/schemas/Scorer'
+    ScoringProjectIdPathParameter:
+      in: path
+      name: scoringProjectId
+      description: Scoring Project ID
+      required: true
+      schema:
+        $ref: '#/components/schemas/ScoringProjectId'
+    SelectedTaskIdQueryParameter:
+      in: query
+      name: selectedTaskId
+      description: ID of the selected task
+      schema:
+        $ref: '#/components/schemas/TaskId'
+    SortedByQueryParameter:
+      in: query
+      name: sortedBy
+      description: 'Sort the results based on the given field ASC. For DESC, use "-" prefix'
+      schema:
+        $ref: '#/components/schemas/SortedBy'
+    TaoDeliveryIdQueryParameter:
+      in: query
+      name: deliveryId
+      description: Filter by delivery identifier
+      schema:
+        $ref: '#/components/schemas/TaoDeliveryId'
+    TaskIdPathParameter:
+      in: path
+      name: taskId
+      description: ID of the task
+      required: true
+      schema:
+        $ref: '#/components/schemas/TaskId'
+    TaskLocaleQueryParameter:
+      in: query
+      name: locale
+      description: Locale of the task
+      required: false
+      schema:
+        type: string
+        description: ISO 3166-1 locale string
+        example: en-US
+    TaskStatusQueryParameter:
+      in: query
+      name: status
+      description: Filter for status (multiple values separated by comma are allowed)
+      schema:
+        $ref: '#/components/schemas/TaskStatus'
+    TaskTypeQueryParameter:
+      in: query
+      name: type
+      description: Filter tasks by type
+      schema:
+        $ref: '#/components/schemas/TaskType'
+    UserIdPathParameter:
+      in: path
+      name: userId
+      description: User ID
+      required: true
+      schema:
+        $ref: '#/components/schemas/UserId'
+  requestBodies:
+    LinkDeliveryToScoringProjectRequestBody:
+      description: Body of post request to link a Delivery to a Scoring Project
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - deliveryId
+            properties:
+              deliveryId:
+                $ref: '#/components/schemas/DeliveryId'
+    PatchEnrollmentRequestBody:
+      description: Information about the Enrollment for PATCH request
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - status
+            properties:
+              status:
+                type: string
+                description: Status of the enrollment
+                enum:
+                  - active
+                  - dismissed
+                example: active
+    PatchScoringProjectRequestBody:
+      description: Information about the Scoring Project for PATCH request
+      required: true
+      content:
+        application/json:
+          schema:
+            anyOf:
+              - $ref: '#/components/schemas/ScoringProjectUpdate'
+    PatchTaskRequestBody:
+      description: Information about the Task for PATCH request
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/UpdateTask'
+    PostCreateTokenRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - tenantId
+              - username
+              - password
+            properties:
+              tenantId:
+                type: string
+                example: construct-1
+              username:
+                type: string
+                example: john-doe
+              password:
+                type: string
+                example: secret
+    PostDeliveryRequestBody:
+      description: Information about the Delivery for POST request
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - tenantId
+              - taoHostName
+              - title
+              - taoDeliveryId
+              - taoTestId
+              - testTitle
+              - testQtiIdentifier
+              - receivedAt
+              - items
+            properties:
+              tenantId:
+                type: string
+                description: Tenant identifier
+                example: construct-1
+              taoHostName:
+                type: string
+                description: Tenant's TAO hostname
+                example: 'https://host.example/'
+              title:
+                type: string
+                description: Delivery title
+              taoDeliveryId:
+                $ref: '#/components/schemas/TaoDeliveryId'
+              taoTestId:
+                $ref: '#/components/schemas/TaoTestId'
+              testTitle:
+                type: string
+              testQtiIdentifier:
+                type: string
+              receivedAt:
+                type: integer
+                description: Received at timestamp
+                example: 1590876000
+              items:
+                type: array
+                description: Collection of manually scorable items
+                items:
+                  type: object
+                  description: Manually scorable item
+                  required:
+                    - qtiIdentifier
+                    - title
+                    - outcomeDeclarations
+                    - categories
+                  properties:
+                    qtiIdentifier:
+                      type: string
+                      description: Item identifier
+                      example: item-1
+                    title:
+                      type: string
+                      description: Item title
+                    outcomeDeclarations:
+                      type: object
+                      description: Outcome declaration
+                      required:
+                        - qtiIdentifier
+                        - interpretation
+                        - longInterpretation
+                        - minimumValue
+                        - maximumValue
+                      properties:
+                        qtiIdentifier:
+                          type: string
+                          example: OUTCOME_1
+                        interpretation:
+                          type: string
+                          nullable: true
+                        longInterpretation:
+                          type: string
+                          nullable: true
+                          example: 'http://example.com/interpretation.pdf'
+                        minimumValue:
+                          type: integer
+                          example: 0
+                        maximumValue:
+                          type: integer
+                          example: 10
+                    categories:
+                      type: array
+                      description: Item categories
+                      items:
+                        type: string
+                        description: Item category
+                        example: x-tao-scoring-math
+    PostExchangeTokenRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - sessionToken
+            properties:
+              sessionToken:
+                type: string
+    PostReassignTasksBody:
+      description: Reassignment payload
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - enrollmentId
+              - deliveryId
+              - reassignmentContracts
+            properties:
+              enrollmentId:
+                $ref: '#/components/schemas/EnrollmentId'
+              deliveryId:
+                $ref: '#/components/schemas/DeliveryId'
+              balancingMode:
+                type: string
+                enum:
+                  - equal_portion
+                example: equal_portion
+              reassignmentContracts:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - enrollmentId
+                  properties:
+                    enrollmentId:
+                      type: integer
+                      example: 2
+    PostRefreshTokenRequestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - refreshToken
+            properties:
+              refreshToken:
+                $ref: '#/components/schemas/UserRefreshToken'
+    PostResponsesRequestBody:
+      description: Body of post request for notifying service about scored responses
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - tenantId
+              - taoHostName
+              - deliveryId
+              - deliveryExecutionId
+              - testTakerId
+              - testTakerGroupId
+              - itemIds
+            properties:
+              tenantId:
+                type: string
+                description: Tenant identifier
+                example: construct-1
+              taoHostName:
+                type: string
+                description: Tenant's TAO hostname
+                example: 'https://host.example/'
+              deliveryId:
+                type: string
+                description: Delivery identifier
+                example: 'https://host.example/ontologies/tao.rdf#identifier'
+              deliveryExecutionId:
+                type: string
+                description: Delivery execution identifier
+                example: 'https://host.example/ontologies/tao.rdf#identifier'
+              testTakerId:
+                type: string
+                description: Test taker identifier
+                example: 'https://host.example/ontologies/tao.rdf#identifier'
+              testTakerGroupId:
+                type: string
+                nullable: true
+                description: Test taker group identifier
+                example: 'https://host.example/ontologies/tao.rdf#identifier'
+    PostScoringProjectRequestBody:
+      description: Information about the Scoring Project for POST request
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - name
+              - scoringStrategy
+              - assignmentStrategy
+            properties:
+              name:
+                $ref: '#/components/schemas/ScoringProjectName'
+              startDate:
+                $ref: '#/components/schemas/ScoringProjectStartDate'
+              endDate:
+                $ref: '#/components/schemas/ScoringProjectEndDate'
+              scoringStrategy:
+                $ref: '#/components/schemas/ScoringProjectScoringStrategy'
+              scoringStrategyConfig:
+                $ref: '#/components/schemas/ScoringProjectScoringStrategyConfig'
+              assignmentStrategy:
+                $ref: '#/components/schemas/ScoringProjectAssignmentStrategy'
+    PostScoringViolationRequestBody:
+      description: Body of post request to create a Scoring Violation
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - taskId
+              - description
+            properties:
+              taskId:
+                $ref: '#/components/schemas/TaskId'
+              description:
+                type: string
+    PostTasksRequestBody:
+      description: Request body schema of PostTasks request
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - taskType
+            properties:
+              taskType:
+                type: string
+                example: scoring
+                enum:
+                  - scoring
+                  - review
+    UnlinkDeliveryFromScoringProjectRequestBody:
+      description: Body of post request to unlink a Delivery from a Scoring Violation
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - deliveryId
+            properties:
+              deliveryId:
+                $ref: '#/components/schemas/DeliveryId'
+  responses:
+    AuthTokensResponse:
+      description: Set of user access and refresh tokens
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - accessToken
+              - refreshToken
+            properties:
+              accessToken:
+                $ref: '#/components/schemas/UserAccessToken'
+              refreshToken:
+                $ref: '#/components/schemas/UserRefreshToken'
+              userConfiguration:
+                type: object
+                properties:
+                  isItemReviewHighlighterEnabled:
+                    type: boolean
+                required:
+                  - isItemReviewHighlighterEnabled
+    BadRequestError:
+      description: Request has missing or invalid format and cannot be processed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ConflictError:
+      description: If a resource being inserted already exist on the server
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    EnrollmentsImportResponse:
+      description: Response of enrollments import
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              _meta:
+                type: object
+                required:
+                  - operationStatus
+                properties:
+                  operationStatus:
+                    type: string
+                    enum:
+                      - recalculated
+                      - wet_run_success
+                    example: wet_run_success
+              data:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - username
+                    - role
+                    - criterion
+                    - workload
+                    - states
+                  properties:
+                    username:
+                      type: string
+                      example: johndoe
+                      nullable: true
+                    role:
+                      type: string
+                      enum:
+                        - scorer
+                        - reviewer
+                      example: scorer
+                      nullable: true
+                    criterion:
+                      type: string
+                      example: math
+                      nullable: true
+                    workload:
+                      type: integer
+                      example: 50
+                      nullable: true
+                    states:
+                      type: array
+                      items:
+                        type: string
+                        example:
+                          - 'ignored:not_existing_user'
+                          - 'ignored:invalid_role'
+                          - 'ignored:invalid_assignment_criterion'
+                          - 'ignored:missing_username'
+                          - 'ignored:missing_role'
+                          - 'ignored:missing_assignment_criterion'
+                          - 'ignored:system_user'
+                          - already_present
+                          - new
+                          - 'new:solves_missing_assignment'
+                      minItems: 1
+    ErrorResponse:
+      description: Generic error response
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    ExchangeTokenResponse:
+      description: Set of user access and refresh tokens with additional instructions data
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - _meta
+              - data
+            properties:
+              _meta:
+                type: object
+                required:
+                  - deliveryId
+                  - testTakerIds
+                properties:
+                  deliveryId:
+                    $ref: '#/components/schemas/TaoDeliveryId'
+                  testTakerIds:
+                    type: array
+                    description: The test takers identifiers for scoring
+                    items:
+                      type: string
+                      description: Test taker identifier
+                      example: 'https://host.example/ontologies/tao.rdf#identifier'
+                  taskId:
+                    $ref: '#/components/schemas/TaskId'
+                  internalDeliveryId:
+                    $ref: '#/components/schemas/DeliveryId'
+                  ltiResourceLink:
+                    type: string
+                    description: The return link
+                    example: 'https://host.example'
+                  ltiResourceLabel:
+                    type: string
+                    description: The return link label
+                  language:
+                    type: string
+                    description: The language of the interface
+                    example: en-GB
+              data:
+                type: object
+                required:
+                  - accessToken
+                  - refreshToken
+                properties:
+                  accessToken:
+                    $ref: '#/components/schemas/UserAccessToken'
+                  refreshToken:
+                    $ref: '#/components/schemas/UserRefreshToken'
+    ExchangeTokenErrorResponse:
+      description: Request contains invalid parameters
+      content:
+        application/json:
+          schema:
+            oneOf:
+              - $ref: '#/components/schemas/Error'
+              - $ref: '#/components/schemas/ExchangeTokenError'
+    ForbiddenError:
+      description: Action is forbidden for authenticated user
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    GetAssigneesProgressResponse:
+      description: List of assignees progression results
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  allOf:
+                    - type: object
+                      required:
+                        - username
+                        - lastLoginAt
+                      properties:
+                        username:
+                          type: string
+                          example: johndoe
+                        lastLoginAt:
+                          type: integer
+                          description: Last login date time
+                          example: 1591826400
+                    - $ref: '#/components/schemas/ProgressInformationByStatuses'
+    GetDeliveriesResponse:
+      description: Collection of deliveries
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - _meta
+              - _pagination
+              - data
+            properties:
+              _meta:
+                type: object
+                properties:
+                  validation:
+                    type: array
+                    description: A delivery id indexed array holding validation messages
+                    items:
+                      type: array
+                      items:
+                        type: string
+                        enum:
+                          - invalid_outcome_declarations
+              _pagination:
+                type: object
+                required:
+                  - limit
+                  - offset
+                  - numTotal
+                properties:
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+                  numTotal:
+                    type: integer
+                    example: 123
+                    description: Total number of available deliveries independent on limit and offset
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeliveryForSPM'
+    GetDeliveryResponse:
+      description: Delivery information
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                allOf:
+                  - $ref: '#/components/schemas/DeliveryDetails'
+                  - type: object
+                    properties:
+                      workProgress:
+                        type: array
+                        description: An array containing the progress information grupped by task type
+                        items:
+                          $ref: '#/components/schemas/ProgressInformationByStatuses'
+    GetEnrollmentCandidatesResponse:
+      description: Collection of enrollment candidates
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - enrollment
+              - data
+            properties:
+              enrollment:
+                $ref: '#/components/schemas/EnrollmentForList'
+              data:
+                type: object
+                properties:
+                  role:
+                    $ref: '#/components/schemas/EnrollmentRole'
+                  criterion:
+                    $ref: '#/components/schemas/EnrollmentAssignmentCriterion'
+                  candidates:
+                    type: object
+                    properties:
+                      enrollmentId:
+                        type: integer
+                        description: Unique identifier of the Enrollment entity
+                        example: 567
+                      userId:
+                        $ref: '#/components/schemas/UserId'
+                      username:
+                        type: string
+                        example: john-doe
+                      workloads:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            type:
+                              $ref: '#/components/schemas/TaskType'
+                            unprocessed:
+                              type: integer
+                              description: A number of unprocessed tasks
+                            processed:
+                              type: integer
+                              description: A number of processed tasks
+                            submitted:
+                              type: integer
+                              description: A number of submitted tasks
+    GetMonitoringScoringProjectAssigneeProgressDetailsResponse:
+      description: Assignee progress details in context of particular scoring project
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                allOf:
+                  - type: object
+                    required:
+                      - userId
+                      - username
+                      - lastLoginAt
+                      - progressByEnrollments
+                    properties:
+                      userId:
+                        $ref: '#/components/schemas/UserId'
+                      username:
+                        type: string
+                        example: john-doe
+                      lastLoginAt:
+                        type: integer
+                        description: Timestamp of the last login time
+                        nullable: true
+                        example: 157392034
+                      progressByEnrollments:
+                        type: array
+                        items:
+                          allOf:
+                            - type: object
+                              required:
+                                - enrollmentId
+                                - assignmentCriterion
+                                - role
+                                - deliveryId
+                                - deliveryTitle
+                              properties:
+                                enrollmentId:
+                                  type: integer
+                                  description: Unique identifier of the Enrollment entity
+                                  example: 567
+                                assignmentCriterion:
+                                  type: string
+                                  description: Criterion by which tasks was assigned to user
+                                  example: Mathematics
+                                role:
+                                  $ref: '#/components/schemas/EnrollmentRole'
+                                deliveryId:
+                                  $ref: '#/components/schemas/DeliveryId'
+                                deliveryTitle:
+                                  type: string
+                                  description: 'Title of the delivery, tasks in this progress section are related to. Can be NULL if no tasks assigned yet.'
+                                  nullable: true
+                                  example: Mathematical quiz
+                            - $ref: '#/components/schemas/ProgressInformationByStatuses'
+                  - $ref: '#/components/schemas/ProgressInformationByStatuses'
+    GetScoringProjectDeliveriesResponse:
+      description: Collection of deliveries linked to a Scoring Project
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/DeliveryForSPM'
+                    - $ref: '#/components/schemas/DeliveriesForWorkflowUser'
+    GetScoringProjectEnrollmentsResponse:
+      description: Collection of enrollments linked to a Scoring Project
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EnrollmentForList'
+    GetScoringProjectResponse:
+      description: Single Scoring Project information
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              _meta:
+                type: object
+                description: Meta information about Scoring Project (only for System User)
+                required:
+                  - isScoringStrategyLocked
+                  - isAssignmentStrategyLocked
+                  - isSamplingRatioLocked
+                properties:
+                  isScoringStrategyLocked:
+                    type: boolean
+                    description: An indication whether scoringStrategy can be updated or not
+                  isAssignmentStrategyLocked:
+                    type: boolean
+                    description: An indication whether assignmentStrategy can be updated or not
+                  isSamplingRatioLocked:
+                    type: boolean
+                    description: An indication whether sampling ratio can be updated or not
+              data:
+                allOf:
+                  - $ref: '#/components/schemas/ScoringProjectEntity'
+                  - $ref: '#/components/schemas/ProgressInformationByStatuses'
+                  - type: object
+                    required:
+                      - numDeliveries
+                    properties:
+                      numDeliveries:
+                        type: number
+                        format: integer
+                        description: Number of deliveries linked to the Scoring Project
+                        example: 4
+    GetScoringProjectsResponse:
+      description: List of Scoring Projects
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - _pagination
+              - data
+            properties:
+              _pagination:
+                type: object
+                required:
+                  - limit
+                  - offset
+                  - numTotal
+                properties:
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+                  numTotal:
+                    type: integer
+                    example: 123
+                    description: Total number of available scoring projects independent on limit and offset
+              data:
+                type: array
+                items:
+                  allOf:
+                    - $ref: '#/components/schemas/ScoringProjectForList'
+                    - type: object
+                      required:
+                        - status
+                        - assignmentStrategy
+                      properties:
+                        status:
+                          $ref: '#/components/schemas/ScoringProjectStatus'
+                        assignmentStrategy:
+                          $ref: '#/components/schemas/ScoringProjectAssignmentStrategy'
+                    - $ref: '#/components/schemas/ProgressInformationByStatuses'
+    GetTaskResponse:
+      description: Assignee progress details in context of particular scoring project
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - _meta
+              - data
+            properties:
+              _meta:
+                $ref: '#/components/schemas/TaskMeta'
+              data:
+                allOf:
+                  - $ref: '#/components/schemas/TaskCore'
+                  - $ref: '#/components/schemas/Task'
+    GetTasksResponse:
+      description: List of tasks
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - _pagination
+              - data
+            properties:
+              _pagination:
+                type: object
+                required:
+                  - limit
+                  - offset
+                  - numTotal
+                properties:
+                  limit:
+                    type: integer
+                  offset:
+                    type: integer
+                  numTotal:
+                    type: integer
+                    example: 123
+                    description: Total number of available tasks independent on limit and offset
+              data:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - note
+                    - itemId
+                    - outcomeDeclarations
+                    - totalScore
+                  properties:
+                    id:
+                      type: integer
+                    note:
+                      type: string
+                      nullable: true
+                    itemId:
+                      type: string
+                    outcomeDeclarations:
+                      type: array
+                      items:
+                        allOf:
+                          - $ref: '#/components/schemas/OutcomeDeclarationCore'
+                          - $ref: '#/components/schemas/OutcomeDeclaration'
+                    totalScore:
+                      type: object
+                      required:
+                        - value
+                        - maximumValue
+                      properties:
+                        value:
+                          type: integer
+                          description: Current total score
+                          example: 12
+                        maximumValue:
+                          type: integer
+                          description: Maximum available total score
+                          example: 20
+    GetUsersResponse:
+      description: List of users
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - id
+                    - username
+                    - firstName
+                    - lastName
+                    - createdAt
+                    - relatedScoringProjects
+                  properties:
+                    id:
+                      type: integer
+                      example: 1
+                    username:
+                      type: string
+                      example: john-doe
+                    firstName:
+                      type: string
+                      example: John
+                    lastName:
+                      type: string
+                      example: Doe
+                    createdAt:
+                      type: integer
+                      example: 14123819238
+                    relatedScoringProjects:
+                      type: array
+                      example:
+                        - Summer 2020
+                        - Winter 2021
+                      items:
+                        type: string
+    InternalServerError:
+      description: Some generic server error. Must not appear by intention.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    NotFoundError:
+      description: Requested resource does not exist on the server
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    PatchEnrollmentResponse:
+      description: Response of a PATCH
+      content:
+        application/json:
+          schema:
+            type: object
+            description: Information of a delivery for listing
+            required:
+              - id
+              - username
+              - role
+              - assignmentCriterion
+              - workload
+              - status
+            properties:
+              id:
+                $ref: '#/components/schemas/EnrollmentId'
+                nullable: true
+              username:
+                type: string
+                nullable: true
+                example: john-doe
+              role:
+                $ref: '#/components/schemas/EnrollmentRole'
+              assignmentCriterion:
+                $ref: '#/components/schemas/EnrollmentAssignmentCriterion'
+              workload:
+                type: integer
+                description: The number of tasks assigned for a particular user
+                example: 100
+              status:
+                $ref: '#/components/requestBodies/PatchEnrollmentRequestBody/content/application~1json/schema/properties/status'
+    PatchTaskResponse:
+      description: Response of a PATCH
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Task'
+    PostDeliveryResponse:
+      $ref: '#/components/responses/GetDeliveryResponse'
+    PostScoringProjectResponse:
+      $ref: '#/components/responses/GetScoringProjectResponse'
+    ReassignmentReport:
+      description: Report about reassignment results
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - enrollmentId
+                    - userId
+                    - username
+                    - taskNumberBefore
+                    - taskNumberChange
+                  properties:
+                    enrollmentId:
+                      $ref: '#/components/schemas/EnrollmentId'
+                    userId:
+                      $ref: '#/components/schemas/UserId'
+                    username:
+                      type: string
+                      example: john-doe
+                    taskNumberBefore:
+                      type: integer
+                      description: Number of tasks enrollment had before reassignment
+                      example: 12
+                    taskNumberChange:
+                      type: integer
+                      description: Number or new tasks assigned to enrollment
+                      example: 5
+    UnableToUpdateScoringProjectResponse:
+      description: If it's unable to update the Scoring Project
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UnauthorizedError:
+      description: User unauthorized to perform requested action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+    UpdateScoringProjectResponse:
+      $ref: '#/components/responses/GetScoringProjectResponse'
+    UsersImportResponse:
+      description: Response of user import
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - inserted
+              - updated
+              - skipped
+              - errors
+            properties:
+              inserted:
+                type: integer
+                description: Number of inserted users
+              updated:
+                type: integer
+                description: Number of updated users
+              skipped:
+                type: integer
+                description: Number of skipped users
+              errors:
+                type: object
+                description: Detailed information about each skipped user
+                example:
+                  _emptyUsernames:
+                    - 'username: , password_plain:secret, first_name:FName, last_name:LName'
+                  user_1:
+                    - long_username
+                  user_2:
+                    - forbidden_char_in_username
+                  user_3:
+                    - empty_password
+                  user_4:
+                    - short_password
+                  user_5:
+                    - long_password
+                  spm_1:
+                    - system_user_conflict
+                additionalProperties:
+                  type: array
+                  items:
+                    type: string
+                    example: already_assigned
+  schemas:
+    Assigned:
+      type: string
+      enum:
+        - true
+        - false
+      default: true
+    AssignmentCriterion:
+      type: string
+      example: mathematics
+    Bookmarked:
+      type: string
+      enum:
+        - true
+        - false
+      default: true
+    CategoryWithUnassignedTasksCounts:
+      type: object
+      description: Category with the number of unassigned tasks. Displayed only for a Scoring Project Manager.
+      required:
+        - label
+        - unassigned
+      properties:
+        label:
+          type: string
+          description: Label of the category
+          example: x-tao-scoring-geography
+        unassigned:
+          type: number
+          description: Number of unassigned tasks
+          example: 3
+    DeliveriesForWorkflowUser:
+      type: object
+      properties:
+        scoring:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryWorkProgress'
+        review:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeliveryWorkProgress'
+    DeliveryDetails:
+      type: object
+      required:
+        - id
+        - taoDeliveryId
+        - testTitle
+        - taoTestId
+        - testQtiIdentifier
+        - receivedTime
+        - numItemAttempts
+        - items
+        - scoringProjectId
+        - scoringProjectName
+      properties:
+        id:
+          $ref: '#/components/schemas/DeliveryId'
+        taoDeliveryId:
+          $ref: '#/components/schemas/TaoDeliveryId'
+        testTitle:
+          type: string
+        taoTestId:
+          type: string
+          description: Test ID in context of TAO platform
+          example: 'https://tao.com/ontologies/tao.rdf#i5ebd6e00c177e103ffe8892222ed321'
+        testQtiIdentifier:
+          type: string
+        receivedTime:
+          type: integer
+          example: 1591794752
+        numItemAttempts:
+          $ref: '#/components/schemas/DeliveryNumItemAttempts'
+        items:
+          type: array
+          items:
+            oneOf:
+              - $ref: '#/components/schemas/ItemDetailsForWorkflowUser'
+              - $ref: '#/components/schemas/ItemDetailsForSPM'
+        numTasksBookmarked:
+          type: integer
+          description: Number of bookmarked tasks
+          example: 2
+        scoringProjectId:
+          type: number
+          nullable: true
+          example: 123
+        scoringProjectName:
+          type: string
+          nullable: true
+          example: 'Scoring Project #1'
+    DeliveryForSPM:
+      type: object
+      description: Information of a delivery for listing by a Scoring Project Manager
+      required:
+        - id
+        - taoDeliveryId
+        - testTitle
+        - testQtiIdentifier
+        - receivedTime
+        - numItemAttempts
+        - itemCategories
+        - scoringProjectName
+      properties:
+        id:
+          $ref: '#/components/schemas/DeliveryId'
+        taoDeliveryId:
+          $ref: '#/components/schemas/TaoDeliveryId'
+        testTitle:
+          type: string
+        testQtiIdentifier:
+          type: string
+        receivedTime:
+          type: integer
+          example: 1591794752
+        numItemAttempts:
+          $ref: '#/components/schemas/DeliveryNumItemAttempts'
+        itemCategories:
+          type: array
+          items:
+            $ref: '#/components/schemas/CategoryWithUnassignedTasksCounts'
+        scoringProjectName:
+          type: string
+          nullable: true
+          example: 'Scoring Project #1'
+    DeliveryId:
+      type: integer
+      description: Delivery ID in context of local MS database
+      example: 1
+    DeliveryNumItemAttempts:
+      type: number
+      description: Number of item attempts
+      example: 3
+    DeliveryWorkProgress:
+      allOf:
+        - type: object
+          required:
+            - id
+            - testTitle
+            - numItems
+          properties:
+            id:
+              $ref: '#/components/schemas/DeliveryId'
+            testTitle:
+              type: string
+            numItems:
+              type: number
+              description: Number of items assigned to the Workflow User
+              example: 3
+        - $ref: '#/components/schemas/ProgressInformationByStatuses'
+    EnrollmentAssignmentCriterion:
+      type: string
+      description: An assignment criterion a user is enrolled in Scoring Project
+      example: math
+    EnrollmentForList:
+      type: object
+      description: Information of a delivery for listing
+      required:
+        - id
+        - username
+        - role
+        - assignmentCriterion
+        - workload
+      properties:
+        id:
+          type: integer
+          description: Enrollment ID
+          example: 1
+          nullable: true
+        username:
+          type: string
+          nullable: true
+          example: john-doe
+        role:
+          $ref: '#/components/schemas/EnrollmentRole'
+        assignmentCriterion:
+          $ref: '#/components/schemas/EnrollmentAssignmentCriterion'
+        workload:
+          type: integer
+          description: The number of tasks assigned for a particular user
+          example: 100
+    EnrollmentId:
+      type: integer
+      description: Enrollment ID
+      example: 1
+    EnrollmentRole:
+      type: string
+      description: Role of an user in particular Scoring Project
+      enum:
+        - scorer
+        - reviewer
+      example: scorer
+    Error:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: object
+          required:
+            - message
+          properties:
+            message:
+              type: string
+              example: Unable to perform requested action
+            errorCode:
+              type: string
+              description: 'Machine-friendly error code, which can be used for translation (i18n)'
+              example: entity_not_found
+            trace:
+              type: string
+              description: 'Optional error trace, may be included in response when application debug mode is active'
+              example: Long trace message
+    ExchangeTokenError:
+      type: object
+      required:
+        - error
+      properties:
+        data:
+          type: object
+          properties:
+            language:
+              type: string
+              example: lt-LT
+            ltiResourceLink:
+              type: string
+        error:
+          type: object
+          required:
+            - recoverable
+            - code
+          properties:
+            recoverable:
+              type: boolean
+            code:
+              type: string
+              enum:
+                - invalid_response_selection
+                - invalid_response_assignment
+              example: invalid_response_selection
+            log:
+              type: string
+    Highlights:
+      type: array
+      nullable: false
+      items:
+        type: object
+        required:
+          - highlighted
+        properties:
+          highlighted:
+            type: boolean
+          groupId:
+            oneOf:
+              - type: string
+              - type: integer
+          c:
+            oneOf:
+              - type: string
+              - type: integer
+          inlineRanges:
+            type: array
+            items:
+              type: object
+              properties:
+                groupId:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                c:
+                  oneOf:
+                    - type: string
+                    - type: integer
+                startOffset:
+                  type: integer
+                endOffset:
+                  type: integer
+    IsLinked:
+      type: string
+      enum:
+        - 'true'
+        - 'false'
+    ItemDetails:
+      type: object
+      description: List of QTI items from test ready for manual scoring
+      required:
+        - id
+        - title
+        - outcomeDeclarations
+        - numTasks
+      properties:
+        id:
+          type: string
+          description: QTI item identifier
+          example: item-1
+        title:
+          type: string
+          description: Title of QTI item
+          example: What is the capital of the Great Britain?
+        outcomeDeclarations:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutcomeDeclarationMinimal'
+        numTasks:
+          type: number
+          description: Number of tasks for item assigned to Workflow User (unscored and scored only)
+          example: 3
+    ItemDetailsForSPM:
+      allOf:
+        - $ref: '#/components/schemas/ItemDetails'
+        - type: object
+          required:
+            - category
+          properties:
+            category:
+              $ref: '#/components/schemas/CategoryWithUnassignedTasksCounts'
+    ItemDetailsForWorkflowUser:
+      allOf:
+        - $ref: '#/components/schemas/ItemDetails'
+        - type: object
+          required:
+            - category
+          properties:
+            category:
+              type: string
+              description: Category of the item
+              example: x-tao-scoring-geography
+    ItemId:
+      type: string
+    Limit:
+      type: integer
+      default: 10
+    Offset:
+      type: integer
+      default: 0
+    OutcomeDeclaration:
+      type: object
+      required:
+        - interpretation
+        - longInterpretation
+        - minimumValue
+        - maximumValue
+      properties:
+        interpretation:
+          type: string
+          nullable: true
+        longInterpretation:
+          type: string
+          nullable: true
+        minimumValue:
+          type: integer
+        maximumValue:
+          type: integer
+    OutcomeDeclarationCore:
+      type: object
+      required:
+        - id
+        - value
+      properties:
+        id:
+          type: integer
+        value:
+          type: integer
+          nullable: true
+    OutcomeDeclarationMinimal:
+      type: object
+      required:
+        - id
+        - interpretation
+        - longInterpretation
+        - normalMinimum
+        - normalMaximum
+      properties:
+        id:
+          type: string
+          example: OUTCOME_1
+        interpretation:
+          type: string
+          example: Outcome Interpretation
+        longInterpretation:
+          type: string
+          nullable: true
+          example: 'http://tao.com/trait/description.pdf'
+        normalMinimum:
+          type: integer
+          example: 0
+        normalMaximum:
+          type: integer
+          example: 15
+    ProgressInformationByStatuses:
+      type: object
+      required:
+        - numTasksUnscored
+        - numTasksScored
+        - numTasksSubmitted
+      properties:
+        numTasksUnscored:
+          type: integer
+          description: Number of tasks not scored yet
+          example: 12
+        numTasksScored:
+          type: integer
+          description: 'Number of tasks, scored but not submitted'
+          example: 34
+        numTasksSubmitted:
+          type: integer
+          description: Number of submitted tasks
+          example: 56
+    Scorer:
+      type: string
+    ScoringProjectAssignmentStrategy:
+      type: string
+      description: Assignment strategy
+      enum:
+        - item_category_based
+        - test_taker_group_based
+      example: item_category_based
+    ScoringProjectEndDate:
+      type: integer
+      description: End date of a Scoring Project (as timestamp)
+      default: null
+      example: 1591826400
+    ScoringProjectEntity:
+      allOf:
+        - $ref: '#/components/schemas/ScoringProjectForList'
+        - type: object
+          properties:
+            scoringStrategy:
+              $ref: '#/components/schemas/ScoringProjectScoringStrategy'
+            scoringStrategyConfig:
+              $ref: '#/components/schemas/ScoringProjectScoringStrategyConfig'
+            assignmentStrategy:
+              $ref: '#/components/schemas/ScoringProjectAssignmentStrategy'
+    ScoringProjectForList:
+      type: object
+      required:
+        - id
+        - name
+        - startDate
+        - endDate
+      properties:
+        id:
+          $ref: '#/components/schemas/ScoringProjectId'
+        name:
+          $ref: '#/components/schemas/ScoringProjectName'
+        startDate:
+          $ref: '#/components/schemas/ScoringProjectStartDate'
+        endDate:
+          $ref: '#/components/schemas/ScoringProjectEndDate'
+    ScoringProjectId:
+      type: integer
+      description: Scoring Project identifier
+      example: 1
+    ScoringProjectName:
+      type: string
+      description: Name of a Scoring Project
+      example: Summer 2020
+    ScoringProjectScoringStrategy:
+      type: string
+      description: Scoring ScoringStrategy
+      enum:
+        - single
+        - read_behind
+        - double_blind
+      example: read_behind
+    ScoringProjectScoringStrategyConfig:
+      type: object
+      properties:
+        samplingRatio:
+          type: number
+          description: 'Applied only for Peer Review scoring strategy, the value can be set between 5 and 100.'
+          default: 20
+          example: 25
+    ScoringProjectStartDate:
+      type: integer
+      description: Start date of a Scoring Project (as timestamp)
+      default: null
+      example: 1590876000
+    ScoringProjectStatus:
+      type: string
+      description: Status of a Scoring Project. Visible only for a Workflow User.
+      enum:
+        - active
+        - inactive
+      example: active
+    ScoringProjectUpdate:
+      type: object
+      minProperties: 1
+      required:
+        - name
+      properties:
+        name:
+          $ref: '#/components/schemas/ScoringProjectName'
+        startDate:
+          $ref: '#/components/schemas/ScoringProjectStartDate'
+        endDate:
+          $ref: '#/components/schemas/ScoringProjectEndDate'
+        scoringStrategy:
+          $ref: '#/components/schemas/ScoringProjectScoringStrategy'
+        scoringStrategyConfig:
+          $ref: '#/components/schemas/ScoringProjectScoringStrategyConfig'
+        assignmentStrategy:
+          $ref: '#/components/schemas/ScoringProjectAssignmentStrategy'
+        deliveryIds:
+          type: array
+          description: Collection of delivery ids to be linked to the defined Scoring Project
+          items:
+            $ref: '#/components/schemas/DeliveryId'
+    SortedBy:
+      type: string
+      enum:
+        - '-id'
+        - id
+        - '-scoredAt'
+        - scoredAt
+        - itemId
+        - '-itemId'
+        - deliveryId
+        - '-deliveryId'
+        - deliveryExecutionId
+        - '-deliveryExecutionId'
+    TaoDeliveryId:
+      type: string
+      description: Delivery ID in context of TAO platform
+      example: 'https://tao.com/ontologies/tao.rdf#i5ebd6e00c177e103ffe8892222ed1db'
+    TaoTestId:
+      type: string
+      description: Test ID in context of TAO platform
+      example: 'https://tao.com/ontologies/tao.rdf#i5ebd6e00c177e103ffe111111111111'
+    Task:
+      type: object
+      description: Task
+      required:
+        - id
+        - status
+        - bookmarked
+        - outcomeDeclarations
+        - test
+        - item
+      properties:
+        id:
+          type: integer
+        status:
+          $ref: '#/components/schemas/TaskStatus'
+        bookmarked:
+          type: boolean
+          nullable: true
+          maxLength: 500
+        outcomeDeclarations:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutcomeDeclaration'
+        test:
+          type: object
+          required:
+            - title
+          properties:
+            title:
+              type: string
+        item:
+          type: object
+          required:
+            - qtiIdentifier
+            - title
+          properties:
+            qtiIdentifier:
+              type: string
+            title:
+              type: string
+        ltiItemPreviewerLink:
+          type: object
+          required:
+            - url
+            - parameters
+          properties:
+            url:
+              type: string
+            parameters:
+              type: object
+              required:
+                - lti_message_type
+                - lti_version
+                - oauth_callback
+                - oauth_consumer_key
+                - oauth_nonce
+                - oauth_signature_method
+                - oauth_timestamp
+                - oauth_version
+                - resource_link_id
+                - roles
+                - user_id
+              properties:
+                lti_message_type:
+                  type: string
+                lti_version:
+                  type: string
+                oauth_callback:
+                  type: string
+                oauth_consumer_key:
+                  type: string
+                oauth_nonce:
+                  type: string
+                oauth_signature_method:
+                  type: string
+                oauth_timestamp:
+                  type: integer
+                oauth_version:
+                  type: string
+                resource_link_id:
+                  type: string
+                roles:
+                  type: string
+                user_id:
+                  type: integer
+    TaskCore:
+      type: object
+      description: A minimal schema of a Task
+      required:
+        - note
+        - highlights
+        - outcomeDeclarations
+      properties:
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+        highlights:
+          $ref: '#/components/schemas/Highlights'
+        outcomeDeclarations:
+          type: array
+          items:
+            $ref: '#/components/schemas/OutcomeDeclarationCore'
+        scoringViolation:
+          type: object
+          required:
+            - description
+          properties:
+            description:
+              type: string
+              description: A description explaining what was violated
+    TaskEnrollment:
+      type: object
+      description: Task enrollment
+      required:
+        - enrollment
+      properties:
+        enrollment:
+          type: object
+          required:
+            - username
+            - firstName
+            - lastName
+          properties:
+            username:
+              type: string
+              example: john-doe
+            firstName:
+              type: string
+              example: John
+            lastName:
+              type: string
+              example: Doe
+    TaskId:
+      type: integer
+      example: 1
+    TaskMeta:
+      type: object
+      description: Task meta
+      required:
+        - _meta
+      properties:
+        _meta:
+          type: object
+          description: 'Meta information about task among a set of tasks belonging to the same delivery as requested, available for the current scorer'
+          required:
+            - nextTaskId
+            - nextTaskDeliverId
+            - prevTaskId
+            - prevTaskDeliveryId
+            - position
+            - nrOfTasks
+            - totalScored
+            - orderedItems
+          properties:
+            nextTaskId:
+              type: integer
+              description: ID of the next Task
+            nextTaskDeliveryId:
+              type: integer
+              description: ID of the next Delivery
+            prevTaskId:
+              type: integer
+              description: ID of the previous Task
+            prevTaskDeliveryId:
+              type: integer
+              description: ID of the previous Delivery
+            position:
+              type: integer
+              description: Position of the current Task
+            nrOfTasks:
+              type: integer
+              description: Number of available tasks in current set
+            totalScored:
+              type: integer
+              description: Number of scored tasks in current set
+            orderedItems:
+              type: array
+              description: All task items in the same order as the tasks
+              items:
+                type: object
+                description: List of QTI items from test ready for manual scoring
+                required:
+                  - id
+                  - qtiIdentifier
+                  - deliveryId
+                properties:
+                  id:
+                    type: string
+                    description: Item identifier
+                    example: 01FYP5PT9FWG6W7VZYNMSTAZH8
+                  qtiIdentifier:
+                    type: string
+                    description: QTI item identifier
+                    example: item-1
+                  deliveryId:
+                    type: string
+                    description: Delivery ID in context of local MS database
+                    example: 01FXMBD2X4JE4AMPS5Y765P1G2
+            linkedTasks:
+              type: array
+              description: 'Linked tasks related to current one (for example, during the review)'
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/TaskCore'
+                  - $ref: '#/components/schemas/TaskEnrollment'
+                  - type: object
+                    required:
+                      - id
+                    properties:
+                      id:
+                        type: integer
+                        example: 123
+                      scoringViolation:
+                        $ref: '#/components/schemas/TaskCore/properties/scoringViolation'
+    TaskStatus:
+      type: string
+      enum:
+        - scored
+        - unscored
+        - submitted
+      example: scored
+    TaskType:
+      type: string
+      enum:
+        - scoring
+        - review
+    UpdateTask:
+      type: object
+      description: Request body schema of PatchTask request
+      minProperties: 1
+      properties:
+        note:
+          type: string
+          nullable: true
+          maxLength: 500
+        bookmarked:
+          type: boolean
+          nullable: false
+        highlights:
+          $ref: '#/components/schemas/Highlights'
+        outcomeDeclarations:
+          type: array
+          items:
+            type: object
+            required:
+              - id
+              - value
+            properties:
+              id:
+                type: string
+                description: ID of the outcome declaration
+              value:
+                type: integer
+                description: Score value of the outcome declaration
+    UserAccessToken:
+      type: string
+      description: JWT token containing user identity and additional required claims
+    UserId:
+      type: integer
+      description: User identifier
+      example: 1
+    UserRefreshToken:
+      type: string
+      description: Unique string identifier for refreshing access token
+  securitySchemes:
+    BearerJwt:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    OAuth2Firewall:
+      type: oauth2
+      description: Secured by OAuth2 firewall using Tenant registry
+      flows:
+        clientCredentials:
+          tokenUrl: /access_token
+          scopes:
+            'delivery:post': Post delivery
+            'responses:post': Post responses as an object for scoring

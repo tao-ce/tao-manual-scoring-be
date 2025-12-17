@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Body of post request for notifying service about scored responses
+required: true
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - tenantId
+                - taoHostName
+                - deliveryId
+                - deliveryExecutionId
+                - testTakerId
+                - testTakerGroupId
+                - itemIds
+            properties:
+                tenantId:
+                    type: string
+                    description: Tenant identifier
+                    example: construct-1
+                taoHostName:
+                    type: string
+                    description: Tenant's TAO hostname
+                    example: https://host.example/
+                deliveryId:
+                    type: string
+                    description: Delivery identifier
+                    example: https://host.example/ontologies/tao.rdf#identifier
+                deliveryExecutionId:
+                    type: string
+                    description: Delivery execution identifier
+                    example: https://host.example/ontologies/tao.rdf#identifier
+                testTakerId:
+                    type: string
+                    description: Test taker identifier
+                    example: https://host.example/ontologies/tao.rdf#identifier
+                testTakerGroupId:
+                    type: string
+                    nullable: true
+                    description: Test taker group identifier
+                    example: https://host.example/ontologies/tao.rdf#identifier

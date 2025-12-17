@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: List of QTI items from test ready for manual scoring
+required:
+    - id
+    - qtiIdentifier
+    - deliveryId
+properties:
+    id:
+        type: string
+        description: Item identifier
+        example: 01FYP5PT9FWG6W7VZYNMSTAZH8
+    qtiIdentifier:
+        type: string
+        description: QTI item identifier
+        example: item-1
+    deliveryId:
+        type: string
+        description: Delivery ID in context of local MS database
+        example: 01FXMBD2X4JE4AMPS5Y765P1G2

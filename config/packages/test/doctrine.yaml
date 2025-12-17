@@ -1,0 +1,19 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+doctrine:
+    orm:
+        metadata_cache_driver:
+            type: pool
+            pool: doctrine.metadata_cache_pool
+        query_cache_driver:
+            type: pool
+            pool: doctrine.query_cache_pool
+        result_cache_driver:
+            type: pool
+            pool: doctrine.result_cache_driver
+    dbal:
+        server_version: '3.32.3'
+        driver: 'pdo_sqlite'
+        url: 'sqlite:///%kernel.project_dir%/var/test.db3'

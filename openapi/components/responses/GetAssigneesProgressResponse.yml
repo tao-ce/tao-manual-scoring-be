@@ -1,0 +1,29 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: List of assignees progression results
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                data:
+                    type: array
+                    items:
+                        allOf:
+                            -   type: object
+                                required:
+                                    - username
+                                    - lastLoginAt
+                                properties:
+                                    username:
+                                        type: string
+                                        example: 'johndoe'
+                                    lastLoginAt:
+                                        type: integer
+                                        description: Last login date time
+                                        example: 1591826400
+                            - $ref: '../schemas/ProgressInformationByStatuses.yml'

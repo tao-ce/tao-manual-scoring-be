@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Task meta
+required:
+    - _meta
+properties:
+    _meta:
+        type: object
+        description: Meta information about task among a set of tasks belonging to the same delivery as requested, available for the current scorer
+        required:
+            - nextTaskId
+            - nextTaskDeliverId
+            - prevTaskId
+            - prevTaskDeliveryId
+            - position
+            - nrOfTasks
+            - totalScored
+            - orderedItems
+        properties:
+            nextTaskId:
+                type: integer
+                description: ID of the next Task
+            nextTaskDeliveryId:
+                type: integer
+                description: ID of the next Delivery
+            prevTaskId:
+                type: integer
+                description: ID of the previous Task
+            prevTaskDeliveryId:
+                type: integer
+                description: ID of the previous Delivery
+            position:
+                type: integer
+                description: Position of the current Task
+            nrOfTasks:
+                type: integer
+                description: Number of available tasks in current set
+            totalScored:
+                type: integer
+                description: Number of scored tasks in current set
+            orderedItems:
+                type: array
+                description: All task items in the same order as the tasks
+                items:
+                    $ref: '../schemas/ItemDetailsForTask.yml'
+            linkedTasks:
+                type: array
+                description: Linked tasks related to current one (for example, during the review)
+                items:
+                    allOf:
+                        - $ref: '../schemas/TaskCore.yml'
+                        - $ref: '../schemas/TaskEnrollment.yml'
+                        -   type: object
+                            required:
+                                - id
+                            properties:
+                                id:
+                                    type: integer
+                                    example: 123
+                                scoringViolation:
+                                    $ref: '../schemas/ScoringViolation.yml'

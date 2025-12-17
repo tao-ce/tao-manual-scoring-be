@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+allOf:
+    - $ref: '../schemas/ScoringProjectForList.yml'
+    -   type: object
+        properties:
+            scoringStrategy:
+                $ref: '../schemas/ScoringProjectScoringStrategy.yml'
+            scoringStrategyConfig:
+                $ref: '../schemas/ScoringProjectScoringStrategyConfig.yml'
+            assignmentStrategy:
+                $ref: '../schemas/ScoringProjectAssignmentStrategy.yml'

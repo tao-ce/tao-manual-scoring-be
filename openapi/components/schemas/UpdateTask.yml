@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Request body schema of PatchTask request
+minProperties: 1
+properties:
+    note:
+        type: string
+        nullable: true
+        maxLength: 500
+    bookmarked:
+        type: boolean
+        nullable: false
+    highlights:
+        $ref: '../schemas/Highlights.yml'
+    outcomeDeclarations:
+        type: array
+        items:
+            type: object
+            required:
+                - id
+                - value
+            properties:
+                id:
+                    type: string
+                    description: ID of the outcome declaration
+                value:
+                    type: integer
+                    description: Score value of the outcome declaration

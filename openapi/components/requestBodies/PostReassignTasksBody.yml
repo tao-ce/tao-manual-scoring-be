@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Reassignment payload
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - enrollmentId
+                - deliveryId
+                - reassignmentContracts
+            properties:
+                enrollmentId:
+                    $ref: '../schemas/EnrollmentId.yml'
+                deliveryId:
+                    $ref: '../schemas/DeliveryId.yml'
+                balancingMode:
+                    type: string
+                    enum:
+                        - equal_portion
+                    example: equal_portion
+                reassignmentContracts:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - enrollmentId
+                        properties:
+                            enrollmentId:
+                                type: integer
+                                example: 2

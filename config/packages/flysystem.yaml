@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+flysystem:
+    storages:
+        default.storage:
+            adapter: 'local'
+            options:
+                directory: '/'
+
+        oauth2_keys.storage:
+            adapter: 'local'
+            options:
+                directory: '%kernel.project_dir%/config/oauth2'
+
+        report.storage:
+            adapter: 'local'
+            options:
+                directory: '%kernel.project_dir%/var/report'

@@ -1,0 +1,50 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Collection of enrollment candidates
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - enrollment
+                - data
+            properties:
+                enrollment:
+                    $ref: '../schemas/EnrollmentForList.yml'
+                data:
+                    type: object
+                    properties:
+                        role:
+                            $ref: '../schemas/EnrollmentRole.yml'
+                        criterion:
+                            $ref: '../schemas/EnrollmentAssignmentCriterion.yml'
+                        candidates:
+                            type: object
+                            properties:
+                                enrollmentId:
+                                    type: integer
+                                    description: Unique identifier of the Enrollment entity
+                                    example: 567
+                                userId:
+                                    $ref: '../schemas/UserId.yml'
+                                username:
+                                    type: string
+                                    example: john-doe
+                                workloads:
+                                    type: array
+                                    items:
+                                        type: object
+                                        properties:
+                                            type:
+                                                $ref: '../schemas/TaskType.yml'
+                                            unprocessed:
+                                                type: integer
+                                                description: A number of unprocessed tasks
+                                            processed:
+                                                type: integer
+                                                description: A number of processed tasks
+                                            submitted:
+                                                type: integer
+                                                description: A number of submitted tasks

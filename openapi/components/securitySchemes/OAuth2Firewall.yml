@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: oauth2
+description: Secured by OAuth2 firewall using Tenant registry
+flows:
+    clientCredentials:
+        tokenUrl: '/access_token'
+        scopes:
+            'delivery:post': Post delivery
+            'responses:post': Post responses as an object for scoring

@@ -1,0 +1,44 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: List of users
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                data:
+                    type: array
+                    items:
+                        type: object
+                        required:
+                            - id
+                            - username
+                            - firstName
+                            - lastName
+                            - createdAt
+                            - relatedScoringProjects
+                        properties:
+                            id:
+                                type: integer
+                                example: 1
+                            username:
+                                type: string
+                                example: john-doe
+                            firstName:
+                                type: string
+                                example: 'John'
+                            lastName:
+                                type: string
+                                example: 'Doe'
+                            createdAt:
+                                type: integer
+                                example: 14123819238
+                            relatedScoringProjects:
+                                type: array
+                                example: ['Summer 2020', 'Winter 2021']
+                                items:
+                                    type: string

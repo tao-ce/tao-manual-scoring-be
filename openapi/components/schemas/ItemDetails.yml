@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: List of QTI items from test ready for manual scoring
+required:
+    - id
+    - title
+    - outcomeDeclarations
+    - numTasks
+properties:
+    id:
+        type: string
+        description: QTI item identifier
+        example: item-1
+    title:
+        type: string
+        description: Title of QTI item
+        example: What is the capital of the Great Britain?
+    outcomeDeclarations:
+        type: array
+        items:
+            $ref: '../schemas/OutcomeDeclarationMinimal.yml'
+    numTasks:
+        type: number
+        description: Number of tasks for item assigned to Workflow User (unscored and scored only)
+        example: 3

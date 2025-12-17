@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+monolog:
+  channels:
+  - deprecation
+  handlers:
+    main:
+      type: stream
+      path: "php://stdout"
+      level: debug
+      channels: ["!event", "!deprecation"]
+    console:
+      type: console
+      process_psr_3_messages: false
+      channels: ["!event", "!doctrine", "!console", "!deprecation"]
+    system:
+      level: debug
+      type: stream
+      path: "php://stdout"
+      # path: '%kernel.logs_dir%/%kernel.environment%/system.log'
+      channels: [ '!audit_platform', '!audit_delivery_execution', "!deprecation" ]
+    deprecation:
+      bubble: false
+      type: "null"
+      channels: [deprecation]

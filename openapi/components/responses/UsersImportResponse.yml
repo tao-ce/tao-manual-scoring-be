@@ -1,0 +1,42 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Response of user import
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - inserted
+                - updated
+                - skipped
+                - errors
+            properties:
+                inserted:
+                    type: integer
+                    description: Number of inserted users
+                updated:
+                    type: integer
+                    description: Number of updated users
+                skipped:
+                    type: integer
+                    description: Number of skipped users
+                errors:
+                    type: object
+                    description: Detailed information about each skipped user
+                    example:
+                        _emptyUsernames: [
+                                'username: , password_plain:secret, first_name:FName, last_name:LName'
+                        ]
+                        user_1: [long_username]
+                        user_2: [forbidden_char_in_username]
+                        user_3: [empty_password]
+                        user_4: [short_password]
+                        user_5: [long_password]
+                        spm_1: [system_user_conflict]
+                    additionalProperties:
+                        type: array
+                        items:
+                            type: string
+                            example: already_assigned

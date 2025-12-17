@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+-->
+
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Domain\Entity\DeliveryExecutionScoring" table="delivery_execution_scorings">
+        <unique-constraints>
+            <unique-constraint columns="user_id,tao_delivery_execution_id" name="user_id_tao_delivery_execution_id_idx" />
+        </unique-constraints>
+        <id name="id" type="string" length="26">
+            <generator strategy="CUSTOM"/>
+            <custom-id-generator class="App\Generator\DoctrineUlidGenerator"/>
+        </id>
+        <field name="userId" length="64" nullable="true"/>
+        <field name="taoDeliveryExecutionId" length="255"/>
+        <field name="note" length="500" nullable="true"/>
+        <field name="suspicious" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
+        <field name="suspiciousNote" length="500" nullable="true"/>
+    </entity>
+</doctrine-mapping>

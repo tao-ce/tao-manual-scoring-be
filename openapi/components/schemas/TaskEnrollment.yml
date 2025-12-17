@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: Task enrollment
+required:
+    - enrollment
+properties:
+    enrollment:
+        type: object
+        required:
+            - username
+            - firstName
+            - lastName
+        properties:
+            username:
+                type: string
+                example: john-doe
+            firstName:
+                type: string
+                example: John
+            lastName:
+                type: string
+                example: Doe

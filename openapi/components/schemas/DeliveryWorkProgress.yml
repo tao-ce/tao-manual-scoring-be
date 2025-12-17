@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+allOf:
+    -   type: object
+        required:
+            - id
+            - testTitle
+            - numItems
+        properties:
+            id:
+                $ref: '../schemas/DeliveryId.yml'
+            testTitle:
+                type: string
+            numItems:
+                type: number
+                description: Number of items assigned to the Workflow User
+                example: 3
+    - $ref: '../schemas/ProgressInformationByStatuses.yml'

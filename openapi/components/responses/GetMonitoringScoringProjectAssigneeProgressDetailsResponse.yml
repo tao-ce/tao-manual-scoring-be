@@ -1,0 +1,62 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+description: Assignee progress details in context of particular scoring project
+content:
+    application/json:
+        schema:
+            type: object
+            required:
+                - data
+            properties:
+                data:
+                    allOf:
+                        -   type: object
+                            required:
+                                - userId
+                                - username
+                                - lastLoginAt
+                                - progressByEnrollments
+                            properties:
+                                userId:
+                                    $ref: '../schemas/UserId.yml'
+                                username:
+                                    type: string
+                                    example: john-doe
+                                lastLoginAt:
+                                    type: integer
+                                    description: Timestamp of the last login time
+                                    nullable: true
+                                    example: 157392034
+                                progressByEnrollments:
+                                    type: array
+                                    items:
+                                        allOf:
+                                            -   type: object
+                                                required:
+                                                    - enrollmentId
+                                                    - assignmentCriterion
+                                                    - role
+                                                    - deliveryId
+                                                    - deliveryTitle
+                                                properties:
+                                                    enrollmentId:
+                                                        type: integer
+                                                        description: Unique identifier of the Enrollment entity
+                                                        example: 567
+                                                    assignmentCriterion:
+                                                        type: string
+                                                        description: Criterion by which tasks was assigned to user
+                                                        example: 'Mathematics'
+                                                    role:
+                                                        $ref: '../schemas/EnrollmentRole.yml'
+                                                    deliveryId:
+                                                        $ref: '../schemas/DeliveryId.yml'
+                                                    deliveryTitle:
+                                                        type: string
+                                                        description: Title of the delivery, tasks in this progress section are related to. Can be NULL if no tasks assigned yet.
+                                                        nullable: true
+                                                        example: 'Mathematical quiz'
+                                            - $ref: '../schemas/ProgressInformationByStatuses.yml'
+                        - $ref: '../schemas/ProgressInformationByStatuses.yml'

@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+framework:
+    cache:
+        default_redis_provider: '%env(resolve:REDIS_CACHE_DSN)%'
+        app: cache.adapter.shared_redis
+        pools:
+            doctrine.metadata_cache_pool:
+                adapter: cache.adapter.shared_redis
+            doctrine.query_cache_pool:
+                adapter: cache.adapter.shared_redis
+            doctrine.result_cache_driver:
+                adapter: cache.adapter.shared_redis
+services:
+    ###################
+    ### Adapters    ###
+    ###################
+    cache.adapter.shared_redis:
+        parent: cache.adapter.redis
+        tags:
+            - { name: 'cache.pool', namespace: '%cache.redis.namespace%' }

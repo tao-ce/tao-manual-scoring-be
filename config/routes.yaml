@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+# Auth
+
+api_v1_auth_token_exchange:
+    path: '%app.route_prefix%/api/v1/auth/token/exchange'
+    methods: POST
+    controller: App\Action\Auth\Jwt\ExchangeTokenAction
+
+api_v1_auth_get_tenant_users:
+    path: '%app.route_prefix%/api/v1/auth/{tenantIdentifier}/users'
+    methods: GET
+    controller: App\Action\Auth\GetTenantUsersAction
+
+api_v1_auth_get_tenant_user:
+    path: '%app.route_prefix%/api/v1/auth/{tenantIdentifier}/users/{userId}'
+    methods: GET
+    controller: App\Action\Auth\GetTenantUserAction
+
+# Lti
+
+api_v1_lti_lti1p3_launch:
+    path: '%app.route_prefix%/api/v1/lti1p3/launch'
+    methods: POST
+    controller: App\Action\Lti\Lti1p3LaunchAction
+
+# Deliveries
+
+api_v1_get_deliveries_lti:
+    path: '%app.route_prefix%/api/v1/deliveries-lti'
+    methods: GET
+    controller: App\Action\Delivery\GetDeliveriesLtiAction
+
+# Task
+
+api_v1_get_task:
+    path: '%app.route_prefix%/api/v1/tasks/{id}'
+    condition: 'request.getContent() == ""'
+    methods: GET
+    controller: App\Action\Task\GetTaskAction
+
+api_v1_get_tasks:
+    path: '%app.route_prefix%/api/v1/tasks'
+    methods: GET
+    controller: App\Action\Task\GetTasksAction
+
+api_v1_update_task:
+    path: '%app.route_prefix%/api/v1/tasks/{id}'
+    methods: PATCH
+    controller: App\Action\Task\UpdateTaskAction
+
+api_v1_post_task_lti:
+    path: '%app.route_prefix%/api/v1/tasks-lti-submit'
+    methods: POST
+    controller: App\Action\Task\PostTasksLtiAction
+
+# DeliveryExecutionScoring
+
+api_v1_update_delivery_execution_scoring:
+    path: '%app.route_prefix%/api/v1/delivery-execution-scoring/{id}'
+    methods: PATCH
+    controller: App\Action\DeliveryExecutionScoring\UpdateDeliveryExecutionScoringAction
+
+api_v1_post_delivery_execution_scoring:
+    path: '%app.route_prefix%/api/v1/delivery-execution-scoring'
+    methods: POST
+    controller: App\Action\DeliveryExecutionScoring\PostDeliveryExecutionScoringAction
+
+# tenant
+
+api_v1_get_tenant_configuration:
+    path: '%app.route_prefix%/api/v1/tenant-configuration'
+    methods: GET
+    controller: App\Action\Tenant\GetTenantConfigurationAction
+
+# portal
+
+api_v1_portal_is_delivery_exist:
+    path: '/api/v1/portal/is-delivery-exist/{taoDeliveryId}'
+    methods: POST
+    controller: App\Action\Portal\IsDeliveryExistAction
+
+# AI API
+
+api_v1_ai_suggestion:
+    path: '/api/v1/ai/suggestion/{id}'
+    methods: POST
+    controller: App\Action\AI\RequestSuggestionAction
+
+api_v1_ai_get_suggestion:
+    path: '/api/v1/ai/suggestion/{id}'
+    methods: GET
+    controller: App\Action\AI\GetSuggestionAction
+
+#oidc
+
+lti1p3_jwks:
+    resource: '@Lti1p3Bundle/Resources/config/routing/jwks.yaml'
+
+lti1p3_message_tool:
+    resource: '@Lti1p3Bundle/Resources/config/routing/message/tool.yaml'
+
+lti1p3_service_platform:
+    resource: '@Lti1p3Bundle/Resources/config/routing/service/platform.yaml'

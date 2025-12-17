@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+type: object
+description: A minimal schema of a Task
+required:
+    - note
+    - highlights
+    - outcomeDeclarations
+properties:
+    note:
+        type: string
+        nullable: true
+        maxLength: 500
+    highlights:
+        $ref: '../schemas/Highlights.yml'
+    outcomeDeclarations:
+        type: array
+        items:
+            $ref: '../schemas/OutcomeDeclarationCore.yml'
+    scoringViolation:
+        $ref: '../schemas/ScoringViolation.yml'

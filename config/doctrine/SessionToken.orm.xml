@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+-->
+
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Domain\Entity\SessionToken" table="session_tokens">
+        <id name="id" type="string" length="26">
+            <generator strategy="CUSTOM"/>
+            <custom-id-generator class="App\Generator\DoctrineUlidGenerator"/>
+        </id>
+        <field name="tenantId" length="255" nullable="true"/>
+        <field name="data" type="array"/>
+        <field name="errors" type="array" nullable="true"/>
+        <field name="userId" length="64" nullable="true"/>
+        <field name="scoringStrategy" length="255" nullable="true"/>
+        <field name="scoringStrategySettings" type="json" nullable="true"/>
+    </entity>
+</doctrine-mapping>

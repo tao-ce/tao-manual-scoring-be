@@ -1,0 +1,22 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+parameters:
+    app.tests.csv_files_dir: '%kernel.project_dir%/tests/Resources/csv'
+    router.request_context.host: 'example.org'
+    router.request_context.schema: 'https'
+
+services:
+    _defaults:
+        autowire: true
+        public: true
+
+    App\Tests\Fixtures\:
+        resource: '../tests/Fixtures'
+
+    App\Tests\Service\:
+        resource: '../tests/Service'
+
+    App\Factory\GuzzleClientFactory:
+        class: App\Tests\Mocks\Factory\GuzzleClientFactory

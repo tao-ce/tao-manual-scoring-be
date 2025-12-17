@@ -1,0 +1,9 @@
+# SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+#
+# SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+in: query
+name: sortedBy
+description: Sort the results based on the given field ASC. For DESC, use "-" prefix
+schema:
+    $ref: '../schemas/SortedBy.yml'

@@ -1,0 +1,458 @@
+<!--
+SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+-->
+
+# Dummy Data Generation
+
+### CLI command description
+Manual Scoring application provides a console command 
+to generate a simple basic structure of data in database. The format
+of the command is following:
+```
+  $ bin/console ms:dummy-data:generate <TENANT_ID>
+```
+The main idea is to provide dummy data isolation by generating a new 
+tenant id with identifier `<TENANT_ID>` and link all newly generated 
+entities to that tenant. That would allow clean up all generated data 
+easily by removing the tenant and all linked entities by cascade. 
+
+That's why attempt to generate data toward existing tenant leads 
+to error (unless you use `--force` flag to ignore the restriction). 
+In that case all generated data will be linked to the existing tenant.
+ 
+### Dummy data schema
+Currently, console command does not allow configuring desired data structure
+on the fly, only static hardcoded structure is supported. That said, after
+the command is run you'll have a following data structure generated 
+(note that identifiers are just for the purpose of demonstrating relations 
+between entities and do not reflect real DB identifiers, which will be
+in string ULID format and will be different for each new generation):
+```
+  {
+   "users":[
+      {
+         "id":1,
+         "username":"user_1",
+         "password":"secret"
+      },
+      {
+         "id":2,
+         "username":"user_2",
+         "password":"secret"
+      },
+      {
+         "id":3,
+         "username":"user_3",
+         "password":"secret"
+      },
+      {
+         "id":4,
+         "username":"user_4",
+         "password":"secret"
+      },
+      {
+         "id":5,
+         "username":"user_5",
+         "password":"secret"
+      }
+   ],
+   "deliveries":[
+      {
+         "id":1,
+         "taoDeliveryId":"dummy-delivery-id-1",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"1-item-1",
+               "title":"1-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"1-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"1-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  {
+                     "id":1
+                  },
+                  {
+                     "id":2
+                  }
+               ]
+            },
+            {
+               "qtiIdetifier":"1-item-2",
+               "title":"1-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"1-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"1-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      },
+      {
+         "id":2,
+         "taoDeliveryId":"dummy-delivery-id-2",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"2-item-1",
+               "title":"2-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"2-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"2-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  {
+                     "id":3
+                  },
+                  {
+                     "id":4
+                  }
+               ]
+            },
+            {
+               "qtiIdetifier":"2-item-2",
+               "title":"2-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"2-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"2-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      },
+      {
+         "id":3,
+         "taoDeliveryId":"dummy-delivery-id-3",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"3-item-1",
+               "title":"3-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"3-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"3-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  {
+                     "id":5
+                  },
+                  {
+                     "id":6
+                  }
+               ]
+            },
+            {
+               "qtiIdetifier":"3-item-2",
+               "title":"3-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"3-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"3-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ]
+            }
+         ],
+         "numTasksOrphaned":2
+      },
+      {
+         "id":4,
+         "taoDeliveryId":"dummy-delivery-id-4",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"4-item-1",
+               "title":"4-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"4-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"4-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            },
+            {
+               "qtiIdetifier":"4-item-2",
+               "title":"4-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"4-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"4-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      },
+      {
+         "id":5,
+         "taoDeliveryId":"dummy-delivery-id-5",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"5-item-1",
+               "title":"5-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"5-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"5-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            },
+            {
+               "qtiIdetifier":"5-item-2",
+               "title":"5-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"5-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"5-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      },
+      {
+         "id":6,
+         "taoDeliveryId":"dummy-delivery-id-6",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"6-item-1",
+               "title":"6-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"6-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"6-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            },
+            {
+               "qtiIdetifier":"6-item-2",
+               "title":"6-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"6-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"6-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      },
+      {
+         "id":7,
+         "taoDeliveryId":"dummy-delivery-id-7",
+         "taoTestId":"dummy-delivery-test-identifier",
+         "testTitle":"dummy-delivery-test-title",
+         "testQtiIdentifier":"dummy-test-qti-identifier",
+         "items":[
+            {
+               "qtiIdetifier":"7-item-1",
+               "title":"7-item-1",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"7-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"7-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            },
+            {
+               "qtiIdetifier":"7-item-2",
+               "title":"7-item-2",
+               "outcomeDeclarations":[
+                  {
+                     "qtiIdetifier":"7-outcome-declaration-1",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  },
+                  {
+                     "qtiIdetifier":"7-outcome-declaration-2",
+                     "minimumValue":1,
+                     "maximumValue":10
+                  }
+               ],
+               "itemAttempts":[
+                  
+               ]
+            }
+         ]
+      }
+   ],
+   "scoringProjects":[
+      {
+         "name":"Dummy SP single #1",
+         "scoringStrategy":"single",
+         "assignmentStrategy":"item_category_based",
+         "linkedDeliveryIds":[
+            1
+         ],
+         "enrollments":[
+            {
+               "userId":1,
+               "role":"scorer",
+               "numTasks":1
+            },
+            {
+               "userId":2,
+               "role":"scorer",
+               "numTasks":1
+            }
+         ]
+      },
+      {
+         "name":"Dummy SP single #2",
+         "scoringStrategy":"single",
+         "assignmentStrategy":"item_category_based",
+         "linkedDeliveryIds":[
+            2
+         ],
+         "enrollments":[
+            {
+               "userId":3,
+               "role":"scorer",
+               "numTasks":1
+            }{
+               "userId":4,
+               "role":"reviewer",
+               "numTasks":1
+            }
+         ]
+      },
+      {
+         "name":"Dummy SP review #2",
+         "scoringStrategy":"review",
+         "assignmentStrategy":"item_category_based",
+         "linkedDeliveryIds":[
+            3
+         ],
+         "enrollments":[
+            
+         ]
+      }
+   ]
+}
+```

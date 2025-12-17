@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+-->
+
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Domain\Entity\TaskSubmission" table="task_submissions">
+        <id name="id" type="string" length="26">
+            <generator strategy="CUSTOM"/>
+            <custom-id-generator class="App\Generator\DoctrineUlidGenerator"/>
+        </id>
+        <field name="submissionId" length="26"/>
+        <many-to-one field="task" target-entity="App\Domain\Entity\Task"/>
+        <field name="taskScores" type="task_score_collection"/>
+        <field name="scoredAt" type="datetime"/>
+        <field name="submittedAt" type="datetime"/>
+        <field name="note" length="500" nullable="true"/>
+        <field name="bookmarked" type="boolean"/>
+        <field name="orderNumber" type="integer"/>
+        <field name="highlights" type="array"/>
+    </entity>
+</doctrine-mapping>
