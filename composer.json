@@ -3,88 +3,6 @@
   "description": "TAO Manual Scoring Backend",
   "type": "project",
   "license": "AGPL-3.0-only OR LicenseRef-TAO-Commercial-License",
-  "repositories": [
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-correlation-ids"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-grader-messenger-bridge"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-health-check"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-oauth2"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-scoring-engine"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-http-client"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-messenger"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-monolog"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-grader-messenger-bridge"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-health-check"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-oauth2-tenant-management"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-tenant-management"
-    },
-    {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-qti-package-compilation"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-health-check-cache.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-health-check-google-pub-sub.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-em-php-client.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-em-php-lti-client.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-em-php-lti-events.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/lib-em-php-proto.git"
-    },
-    {
-      "type": "vcs",
-      "url": "git@github.com:oat-sa/bundle-em-client.git"
-    }
-  ],
   "require": {
     "php": "^8.0",
     "ext-ctype": "*",
@@ -99,29 +17,31 @@
     "doctrine/doctrine-migrations-bundle": "^3.2",
     "doctrine/orm": "2.16.3",
     "elasticsearch/elasticsearch": "^8.17",
+    "google/gax": "2.x-dev as 1.99.0",
+    "google/protobuf": "^4.33.6",
     "kamermans/guzzle-oauth2-subscriber": "^1.0",
     "lcobucci/jwt": "^4.3",
     "league/flysystem-bundle": "^3.3",
     "nelmio/cors-bundle": "^2.0",
     "nesbot/carbon": "^2.28",
-    "oat-sa/bundle-correlation-ids": "^0.5.0",
-    "oat-sa/bundle-em-client": "^3.0.10",
-    "oat-sa/bundle-grader-messenger-bridge": "^3.0",
+    "oat-sa/bundle-correlation-ids": "*",
+    "oat-sa/bundle-em-client": "*",
+    "oat-sa/bundle-grader-messenger-bridge": "dev-main as 3.0",
     "oat-sa/bundle-health-check": "^2.1",
     "oat-sa/bundle-lti1p3": "^8.0.0",
-    "oat-sa/bundle-scoring-engine": "^0.4.0",
-    "oat-sa/lib-correlation-ids-guzzle": "^0.3.0",
-    "oat-sa/lib-correlation-ids-http-client": "^0.3.0",
-    "oat-sa/lib-correlation-ids-messenger": "^0.3.0",
+    "oat-sa/bundle-scoring-engine": "*",
+    "oat-sa/lib-correlation-ids-guzzle": "^0.4.0",
+    "oat-sa/lib-correlation-ids-http-client": "dev-main as 0.3.0",
+    "oat-sa/lib-correlation-ids-messenger": "dev-main as 0.3.0",
     "oat-sa/lib-correlation-ids-monolog": "^0.3.0",
-    "oat-sa/lib-em-php-client": "^3.0",
-    "oat-sa/lib-em-php-lti-client": "^3.0",
-    "oat-sa/lib-em-php-lti-events": "3.0",
-    "oat-sa/lib-grader-messenger-bridge": "^3.1",
+    "oat-sa/lib-em-php-client": "*",
+    "oat-sa/lib-em-php-lti-client": "*",
+    "oat-sa/lib-em-php-lti-events": "*",
+    "oat-sa/lib-grader-messenger-bridge": "dev-main as 3.0",
     "petitpress/gps-messenger-bundle": "^1.4",
     "phpdocumentor/reflection-docblock": "^5.3",
     "phpstan/phpdoc-parser": "^1.2",
-    "ramsey/uuid": "^3.9",
+    "ramsey/uuid": "^4.0",
     "robinvdvleuten/ulid": "^5.0",
     "symfony/console": "~6.4.0",
     "symfony/dotenv": "~6.4.0",
