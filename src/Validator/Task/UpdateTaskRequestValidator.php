@@ -42,12 +42,13 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
     private const PARAM_TASK_SCORE_ID = 'taskScoreId';
     private const PARAM_QTI_IDENTIFIER = 'qtiIdentifier';
     private const PARAM_OUTCOME_DECLARATION_ID = 'outcomeDeclarationId';
+    private const PARAM_IS_READ_ONLY = 'isReadOnly';
+    private const PARAM_IS_ADMINISTRATIVE = 'isAdministrative';
 
     public function __construct(
         ValidatorInterface $validator,
         private readonly UpdateTaskOutcomeDeclarationValidator $outcomeDeclarationValidator
-    )
-    {
+    ) {
         parent::__construct($validator);
     }
 
@@ -61,11 +62,27 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
         return $this->getValidatedRequestParameter($request, self::PARAM_BOOKMARKED);
     }
 
+    /**
+     * @return null|array<array<string, mixed>>
+     */
     public function getHighlights(Request $request): ?array
     {
         return $this->getValidatedRequestParameter($request, self::PARAM_HIGHLIGHTS);
     }
 
+    public function isReadOnly(Request $request): bool
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_IS_READ_ONLY, false);
+    }
+
+    public function isAdministrative(Request $request): bool
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_IS_ADMINISTRATIVE, false);
+    }
+
+    /**
+     * @return null|array<string, mixed>
+     */
     public function getOutcomeDeclarations(Request $request, Task $task): ?array
     {
         $outcomeDeclarations = $this->getValidatedRequestParameter($request, self::PARAM_OUTCOME_DECLARATIONS);
@@ -78,6 +95,9 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
         return $this->prepareOutcomeDeclarationParameters($outcomeDeclarations);
     }
 
+    /**
+     * @return array<string, mixed>
+     */
     protected function getRequestData(Request $request): array
     {
         return $this->extractRequestJsonContent($request);
@@ -95,6 +115,12 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
                 self::PARAM_BOOKMARKED => new Optional([
                     new Type('bool'),
                 ]),
+                self::PARAM_IS_READ_ONLY => new Optional([
+                    new Type('bool'),
+                ]),
+                self::PARAM_IS_ADMINISTRATIVE => new Optional([
+                    new Type('bool'),
+                ]),
                 self::PARAM_HIGHLIGHTS => new Optional([
                     new All([
                         new Collection([
@@ -108,10 +134,10 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
                                 new Type(['string', 'integer']),
                             ]),
                             self::PARAM_OFFSET_BEFORE => new Optional([
-                                new Type(['integer'])
+                                new Type(['integer']),
                             ]),
                             self::PARAM_TEXT_LENGTH => new Optional([
-                                new Type(['integer'])
+                                new Type(['integer']),
                             ]),
                             self::PARAM_BEFORE_WAS_SPLIT => new Optional([
                                 new Type(['string', 'boolean']),
@@ -120,7 +146,7 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
                                 new Type(['string', 'boolean']),
                             ]),
                             self::PARAM_PATH => new Optional([
-                                new Type(['array'])
+                                new Type(['array']),
                             ]),
                             self::PARAM_INLINE_RANGES => new Optional([
                                 new All([
@@ -169,6 +195,11 @@ class UpdateTaskRequestValidator extends AbstractRequestValidator
         ];
     }
 
+    /**
+     * @param array<array<string, int|string>> $parameters
+     *
+     * @return array<string, int>
+     */
     private function prepareOutcomeDeclarationParameters(array $parameters): array
     {
         $result = [];

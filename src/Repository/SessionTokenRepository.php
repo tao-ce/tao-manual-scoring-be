@@ -39,14 +39,16 @@ class SessionTokenRepository extends AbstractRepository
         return $sessionToken;
     }
 
-    public function deleteAllTokensFromUserExcept(string $userId, SessionTokenId $sessionTokenId): void
+    public function deleteAllTokensFromUserExcept(string $userId, SessionToken $sessionToken): void
     {
         $queryBuilder = $this->createQueryBuilder('st')
             ->delete()
             ->where('st.userId = :userId')
+            ->andWhere('st.tenantId = :tenantId')
             ->andWhere('st.id != :sessionTokenId')
             ->setParameter('userId', $userId)
-            ->setParameter('sessionTokenId', $sessionTokenId);
+            ->setParameter('tenantId', $sessionToken->getTenantId())
+            ->setParameter('sessionTokenId', $sessionToken->getId());
 
         $queryBuilder->getQuery()->execute();
     }
@@ -64,5 +66,16 @@ class SessionTokenRepository extends AbstractRepository
         } catch (NoResultException|NonUniqueResultException $exception) {
             throw SessionTokenNotFoundException::fromFindByUser($userId);
         }
+    }
+
+    public function findSessionTokensByExternalSessionId(string $tenantId, string $externalSessionId): array
+    {
+        return $this->createQueryBuilder('st')
+            ->where('st.tenantId = :tenantId')
+            ->andWhere('st.externalSessionId = :externalSessionId')
+            ->setParameter('tenantId', $tenantId)
+            ->setParameter('externalSessionId', $externalSessionId)
+            ->getQuery()
+            ->getResult();
     }
 }

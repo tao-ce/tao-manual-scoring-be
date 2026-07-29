@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Fixtures\ScoringProject;
 
-use App\Domain\Entity\ScoringProject;
+use App\Tests\Entity\ScoringProject;
 use App\Tests\Fixtures\Fixture;
 use App\Tests\Traits\FixtureReferenceResolverTrait;
 use Carbon\Carbon;
@@ -86,11 +86,8 @@ class ScoringProjectsFixture extends Fixture
                 $scoringProject->setScoringStrategyConfig(['samplingRatio' => 20]);
             }
 
-            $manager->persist($scoringProject);
-            $this->setReference($scoringProjectReference, $scoringProject);
+            $this->setLocalReference($scoringProjectReference, $scoringProject);
         }
-
-        $manager->flush();
     }
 
     public static function getTitleFromReference(string $reference): string

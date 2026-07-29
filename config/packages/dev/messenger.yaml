@@ -12,33 +12,55 @@ framework:
         transports:
             internal:
                 options:
-                    topic:
-                        name: '%messenger.transport.internal.topic%'
                     subscription:
                         pull:
                             returnImmediately: true
-                        name: '%messenger.transport.internal.subscription%'
-            failures:
-                options:
-                    topic:
-                        name: '%messenger.transport.failures.topic%'
-                    subscription:
-                        pull:
-                            returnImmediately: true
-                        name: '%messenger.transport.failures.subscription%'
             grader-deliveries:
                 options:
+                    topic:
+                        name: '%messenger.transport.grader-deliveries.topic%'
                     subscription:
                         pull:
                             returnImmediately: true
-                        name: '%messenger.transport.grader-deliveries.subscription%'
-                    topic:
-                        name: '%messenger.transport.grader-deliveries.topic%'
             grader-responses:
+                options:
+                    topic:
+                        name: '%messenger.transport.grader-responses.topic%'
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            grader-scores:
                 options:
                     subscription:
                         pull:
                             returnImmediately: true
-                        name: '%messenger.transport.grader-responses.subscription%'
-                    topic:
-                        name: '%messenger.transport.grader-responses.topic%'
+            grader-statuses:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            data-policy-removal-request:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            data-policy-removal-confirmation:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            data-policy-full-removal-check:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            data-policy-full-removal-confirmation:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true
+            failures:
+                options:
+                    subscription:
+                        pull:
+                            returnImmediately: true

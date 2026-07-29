@@ -11,7 +11,7 @@ namespace App\Tests\Unit\Repository\Query\Parameter;
 
 use App\Repository\Query\Parameter\LikeStringParameter;
 
-final class LikeStringParameterTest extends AbstractParameterTest
+final class LikeStringParameterTest extends AbstractParameter
 {
     protected function getClassName(): string
     {

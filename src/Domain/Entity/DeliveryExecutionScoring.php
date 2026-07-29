@@ -18,6 +18,9 @@ class DeliveryExecutionScoring extends AbstractEntity
         private ?string $note,
         private bool $suspicious = false,
         private ?string $suspiciousNote = null,
+        private bool $notEnoughBasisForAssessment = false,
+        private ?string $notEnoughBasisForAssessmentNote = null,
+        private bool $appeal = false,
     ) { }
 
     public function getId(): DeliveryExecutionScoringId
@@ -69,5 +72,34 @@ class DeliveryExecutionScoring extends AbstractEntity
         $this->suspiciousNote = $suspiciousNote;
 
         return $this;
+    }
+
+    public function hasNotEnoughBasisForAssessment(): bool
+    {
+        return $this->notEnoughBasisForAssessment;
+    }
+
+    public function setNotEnoughBasisForAssessment(bool $notEnoughBasisForAssessment): self
+    {
+        $this->notEnoughBasisForAssessment = $notEnoughBasisForAssessment;
+
+        return $this;
+    }
+
+    public function getNotEnoughBasisForAssessmentNote(): ?string
+    {
+        return $this->notEnoughBasisForAssessmentNote;
+    }
+
+    public function setNotEnoughBasisForAssessmentNote(?string $notEnoughBasisForAssessmentNote): self
+    {
+        $this->notEnoughBasisForAssessmentNote = $notEnoughBasisForAssessmentNote;
+
+        return $this;
+    }
+
+    public function isAppeal(): bool
+    {
+        return $this->appeal;
     }
 }

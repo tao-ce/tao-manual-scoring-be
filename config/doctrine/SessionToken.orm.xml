@@ -20,5 +20,16 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
         <field name="userId" length="64" nullable="true"/>
         <field name="scoringStrategy" length="255" nullable="true"/>
         <field name="scoringStrategySettings" type="json" nullable="true"/>
+        <field name="appeal" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
+        <field name="externalSessionId" length="255" nullable="true"/>
+        <field name="isInterrupted" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
     </entity>
 </doctrine-mapping>

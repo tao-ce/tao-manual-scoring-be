@@ -15,7 +15,7 @@ use Doctrine\Persistence\ManagerRegistry;
 
 /**
  * @method DeliveryExecutionScoring|null find($id, $lockMode = null, $lockVersion = null)
- * @method DeliveryExecutionScoring|null findOneBy(array $criteria, array $orderBy = null)
+ * @method DeliveryExecutionScoring|null findOneBy(array<string, bool|string> $criteria, array<string, string> $orderBy = null)
  */
 class DeliveryExecutionScoringRepository extends AbstractRepository
 {
@@ -25,11 +25,12 @@ class DeliveryExecutionScoringRepository extends AbstractRepository
     }
 
     /** @throws DeliveryExecutionScoringNotFoundException */
-    public function findByTaoDeliveryExecutionIdAndUserId(string $taoDeliveryExecutionId, string $userId): DeliveryExecutionScoring
+    public function findByTaoDeliveryExecutionIdAndUserId(string $taoDeliveryExecutionId, string $userId, bool $isAppeal): DeliveryExecutionScoring
     {
         $deliveryExecutionScoring = $this->findOneBy([
             'taoDeliveryExecutionId' => $taoDeliveryExecutionId,
             'userId' => $userId,
+            'appeal' => $isAppeal,
         ]);
 
         if (null === $deliveryExecutionScoring) {
@@ -37,5 +38,37 @@ class DeliveryExecutionScoringRepository extends AbstractRepository
         }
 
         return $deliveryExecutionScoring;
+    }
+
+    /**
+     * @param string[] $taoDeliveryExecutionIds
+     * @return DeliveryExecutionScoring[]
+     */
+    public function findByTaoDeliveryExecutionIdsAndUserId(array $taoDeliveryExecutionIds, string $userId, bool $isAppeal): array
+    {
+        if (empty($taoDeliveryExecutionIds)) {
+            return [];
+        }
+
+        return $this->createQueryBuilder('des')
+            ->where('des.taoDeliveryExecutionId IN (:deliveryExecutionIds)')
+            ->andWhere('des.userId = :userId')
+            ->andWhere('des.appeal = :appeal')
+            ->setParameter('deliveryExecutionIds', array_values($taoDeliveryExecutionIds))
+            ->setParameter('userId', $userId)
+            ->setParameter('appeal', $isAppeal)
+            ->getQuery()
+            ->getResult();
+    }
+
+    public function isFinallyMarkAsSuspiciousOfCheating(string $taoDeliveryExecutionId, bool $isAppeal): bool
+    {
+        $total = $this->count([
+            'taoDeliveryExecutionId' => $taoDeliveryExecutionId,
+            'appeal' => $isAppeal,
+            'suspicious' => true,
+        ]);
+
+        return $total >= 2;
     }
 }

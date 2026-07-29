@@ -9,21 +9,20 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Action\Task;
 
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Repository\TaskRepository;
-use App\Tests\Fixtures\Delivery\DeliveriesFixture;
 use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
+use App\Tests\Fixtures\OutcomeDeclaration\OutcomeDeclarationsFixture;
 use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\SystemUsersFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
+use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use App\Tests\Traits\ErrorResponseTestingTrait;
 use App\Tests\Traits\HttpRequestTestingTrait;
-use Carbon\Carbon;
 use Random\RandomException;
 use ReflectionException;
 use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
@@ -36,9 +35,8 @@ final class PostTasksLtiActionTest extends WebTestCase
     use HttpRequestTestingTrait;
 
     private TaskCreator $taskCreator;
-    private EnrollmentCreator $enrollmentCreator;
-    private DeliveryToScoringProjectLinker $deliveryLinker;
     private TaskRepository $taskRepository;
+    private SessionTokenCreator $sessionTokenCreator;
 
     protected function setUp(): void
     {
@@ -46,14 +44,14 @@ final class PostTasksLtiActionTest extends WebTestCase
         $this->setUpDatabase(self::$kernel);
 
         $this->taskCreator = self::getContainer()->get(TaskCreator::class);
-        $this->enrollmentCreator = self::getContainer()->get(EnrollmentCreator::class);
-        $this->deliveryLinker = self::getContainer()->get(DeliveryToScoringProjectLinker::class);
         $this->taskRepository = self::getContainer()->get(TaskRepository::class);
+        $this->sessionTokenCreator = self::getContainer()->get(SessionTokenCreator::class);
 
         $this->addFixture(SystemUsersFixture::class);
         $this->addFixture(WorkflowUsersFixture::class);
         $this->addFixture(ScoringProjectsFixture::class);
         $this->addFixture(ItemAttemptsFixture::class);
+        $this->addFixture(OutcomeDeclarationsFixture::class);
         $this->executeFixtures();
     }
 
@@ -64,20 +62,16 @@ final class PostTasksLtiActionTest extends WebTestCase
      */
     public function testScoredTasksCanBeSubmitted(string $taskType, string $scoringTaskStatus, string $reviewTaskStatus): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
         $user->setRoles([User::ROLE_LTI_USER]);
-
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
+        $sessionToken = $this->createSessionTokenForUser($user);
 
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $delivery = $itemAttempt->getItem()->getDelivery();
 
-        $this->deliveryLinker->linkDelivery($delivery, $scoringProject);
-
-        $scoringTasks = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment);
-        $reviewTasks = $this->taskCreator->createRandomNumberOfScoredReviewTasks($itemAttempt, $enrollment);
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+        $scoringTasks = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt);
+        $reviewTasks = $this->taskCreator->createRandomNumberOfScoredReviewTasks($itemAttempt);
 
         $response = $this->sendPostTasksLtiRequest($user, ['taskType' => $taskType, 'currentTask' => '123']);
 
@@ -101,22 +95,22 @@ final class PostTasksLtiActionTest extends WebTestCase
      */
     public function testScoredTasksOfOtherUserStayUntouched(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $firstUser = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
         $firstUser->setRoles([User::ROLE_LTI_USER]);
+        $sessionToken1 = $this->createSessionTokenForUser($firstUser);
 
         $secondUser = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-
-        $firstEnrollment = $this->enrollmentCreator->enrollUser($firstUser, $scoringProject);
-        $secondEnrollment = $this->enrollmentCreator->enrollUser($secondUser, $scoringProject);
+        $sessionToken2 = $this->createSessionTokenForUser($secondUser);
 
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $delivery = $itemAttempt->getItem()->getDelivery();
-        $this->deliveryLinker->linkDelivery($delivery, $scoringProject);
 
-        $tasksToBeSubmitted = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $firstEnrollment);
-        $tasksToStayScored = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $secondEnrollment);
+        $this->taskCreator->setTargetUser($firstUser);
+        $this->taskCreator->setSessionTokenId($sessionToken1->getId()->asString());
+        $tasksToBeSubmitted = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt);
+
+        $this->taskCreator->setTargetUser($secondUser);
+        $this->taskCreator->setSessionTokenId($sessionToken2->getId()->asString());
+        $tasksToStayScored = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt);
 
         $response = $this->sendPostTasksLtiRequest($firstUser, ['taskType' => 'scoring', 'currentTask' => '123']);
 
@@ -128,9 +122,7 @@ final class PostTasksLtiActionTest extends WebTestCase
 
     public function testUnauthorizedRequestsAreNotAllowed(): void
     {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-
-        $response = $this->sendPostTasksLtiRequest();
+        $response = $this->sendPostRequest('/api/v1/tasks-lti-submit', null, [], false);
 
         $this->assertUnauthorizedError($response);
     }
@@ -161,32 +153,7 @@ final class PostTasksLtiActionTest extends WebTestCase
         ];
     }
 
-    /**
-     * @throws ReflectionException
-     * @throws RandomException
-     */
-    public function testWorkflowUserCannotSubmitTasksIfScoringProjectIsInactive(): void
-    {
-        Carbon::setTestNow(Carbon::now()->addYears(3));
-
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_3_REF);
-        $user->setRoles([User::ROLE_LTI_USER]);
-
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_3_REF);
-        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D3_I1_ITEM_ATTEMPT_1_REF);
-        $delivery = $itemAttempt->getItem()->getDelivery();
-
-        $this->deliveryLinker->linkDelivery($delivery, $scoringProject);
-
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
-        $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment);
-
-        $response = $this->sendPostTasksLtiRequest($user, ['taskType' => 'scoring', 'currentTask' => '123']);
-
-        $this->assertConflictError($response, 'Scoring project `t1-scoringProject-3` is inactive');
-    }
-
-    private function sendPostTasksLtiRequest(User $user = null, array $requestBody = []): Response
+    private function sendPostTasksLtiRequest(?User $user = null, array $requestBody = []): Response
     {
         return $this->sendPostRequest('/api/v1/tasks-lti-submit', $user, $requestBody);
     }
@@ -203,5 +170,10 @@ final class PostTasksLtiActionTest extends WebTestCase
 
             self::assertSame($expectedStatus, $updatedTask->getStatus());
         }
+    }
+
+    private function createSessionTokenForUser(User $user, string $tenantId = 'tenant-1'): SessionToken
+    {
+        return $this->sessionTokenCreator->create($user, ['tenantId' => $tenantId]);
     }
 }

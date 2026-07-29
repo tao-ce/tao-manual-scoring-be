@@ -37,8 +37,8 @@ final class LtiPayloadCustomClaimProcessor implements LtiPayloadProcessorInterfa
         }
 
         $denormalizeClaimData = $this->denormalizeClaimData($customClaim);
-        $this->customClaimValidator->validate($denormalizeClaimData);
-        $appendData = $sessionToken->updateScoringStrategy($denormalizeClaimData);
+        $this->customClaimValidator->validate($denormalizeClaimData, $sessionToken->getUserId());
+        $appendData = $sessionToken->hydrateFromClaimData($denormalizeClaimData);
         $sessionToken->appendData($appendData);
     }
 

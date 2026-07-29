@@ -9,16 +9,18 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Validator\OutcomeDeclaration;
 
-use App\Domain\Collection\OutcomeDeclarationCollection;
-use App\Domain\Entity\Item;
-use App\Domain\Entity\OutcomeDeclaration;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
+use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
 use App\Validator\OutcomeDeclaration\OutcomeDeclarationValidator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\ConstraintViolationList;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use App\Tests\Traits\SqlCountingTrait;
 
 class OutcomeDeclarationValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     /** @var OutcomeDeclarationValidator */
     private $subject;
 
@@ -45,15 +47,13 @@ class OutcomeDeclarationValidatorTest extends KernelTestCase
 
     public function validateOutcomeDeclarationsDataProvider(): array
     {
-        $itemMock = $this->createMock(Item::class);
-
         return [
             'all-valid' => [
                 [],
                 new OutcomeDeclarationCollection([
-                    new OutcomeDeclaration('foo', 0, 1, $itemMock),
-                    new OutcomeDeclaration('bar', 0, 2, $itemMock),
-                    new OutcomeDeclaration('baz', 0, 3, $itemMock),
+                    new OutcomeDeclaration('id-foo', 'foo', 0, 1),
+                    new OutcomeDeclaration('id-bar', 'bar', 0, 2),
+                    new OutcomeDeclaration('id-baz', 'baz', 0, 3),
                 ]),
             ],
             'all-invalid' => [
@@ -64,10 +64,10 @@ class OutcomeDeclarationValidatorTest extends KernelTestCase
                     'This value should be greater than or equal to 0.',
                 ],
                 new OutcomeDeclarationCollection([
-                    new OutcomeDeclaration('min > max', 6, 3, $itemMock),
-                    new OutcomeDeclaration('min = max', 0, 0, $itemMock),
-                    new OutcomeDeclaration('min = max', 5, 5, $itemMock),
-                    new OutcomeDeclaration('max < 0', -5, -3, $itemMock),
+                    new OutcomeDeclaration('id-min-max', 'min > max', 6, 3),
+                    new OutcomeDeclaration('id-min-eq-1', 'min = max', 0, 0),
+                    new OutcomeDeclaration('id-min-eq-2', 'min = max', 5, 5),
+                    new OutcomeDeclaration('id-max-neg', 'max < 0', -5, -3),
                 ]),
             ],
         ];

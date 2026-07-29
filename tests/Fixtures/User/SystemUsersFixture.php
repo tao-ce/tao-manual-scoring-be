@@ -56,13 +56,9 @@ class SystemUsersFixture extends Fixture
                 []
             );
 
-            $this->setId($user, $userReference);
             $user->setRoles($roles);
-            $manager->persist($user);
-            $this->setReference($userReference, $user);
+            $this->setLocalReference($userReference, $user);
         }
-
-        $manager->flush();
     }
 
     private function getUsersData(): array

@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2025 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2026 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -9,12 +9,18 @@ namespace Action\DeliveryExecutionScoring;
 
 use App\Action\DeliveryExecutionScoring\PostDeliveryExecutionScoringAction;
 use App\Domain\Entity\DeliveryExecutionScoring;
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\User;
 use App\Repository\DeliveryExecutionScoringRepository;
+use App\Repository\TaskRepository;
 use App\Responder\SerializerResponder;
 use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringCreator;
 use App\Service\DeliveryExecutionScoring\Exception\DeliveryExecutionScoringAlreadyExistsException;
+use App\Service\Session\SessionInterruptionChecker;
+use App\Service\Task\TaskStatusUpdater;
 use App\Validator\DeliveryExecutionScoring\PostDeliveryExecutionScoringRequestValidator;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -29,6 +35,7 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
     private const TENANT_ID = 'tenant_id';
     private const NOTE = 'note';
     private const SUSPICIOUS_NOTE = 'suspicious_note';
+    private const NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'not_enough_basis_for_assessment_note';
     private Request $request;
     private UserInterface $user;
     private DeliveryExecutionScoring $deliveryExecutionScoring;
@@ -36,6 +43,10 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
     private DeliveryExecutionScoringRepository $deliveryExecutionScoringRepository;
     private DeliveryExecutionScoringCreator $deliveryExecutionScoringCreator;
     private PostDeliveryExecutionScoringRequestValidator $postDeliveryExecutionScoringRequestValidator;
+    private TaskStatusUpdater $taskStatusUpdater;
+    private TaskRepository $taskRepository;
+    private SessionInterruptionChecker $sessionInterruptionChecker;
+    private EntityManagerInterface $entityManager;
     private LoggerInterface $logger;
 
     private PostDeliveryExecutionScoringAction $subject;
@@ -45,6 +56,10 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
         $this->deliveryExecutionScoringCreator = $this->createMock(DeliveryExecutionScoringCreator::class);
         $this->postDeliveryExecutionScoringRequestValidator = $this->createMock(PostDeliveryExecutionScoringRequestValidator::class);
         $this->deliveryExecutionScoring = $this->createMock(DeliveryExecutionScoring::class);
+        $this->taskStatusUpdater = $this->createMock(TaskStatusUpdater::class);
+        $this->taskRepository = $this->createMock(TaskRepository::class);
+        $this->sessionInterruptionChecker = $this->createMock(SessionInterruptionChecker::class);
+        $this->entityManager = $this->createMock(EntityManager::class);
         $this->logger = $this->createMock(LoggerInterface::class);
 
         $this->user = new User (self::USER_ID);
@@ -54,6 +69,10 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
         $this->subject = new PostDeliveryExecutionScoringAction(
             $this->postDeliveryExecutionScoringRequestValidator,
             $this->deliveryExecutionScoringCreator,
+            $this->taskStatusUpdater,
+            $this->taskRepository,
+            $this->sessionInterruptionChecker,
+            $this->entityManager,
             $this->responder,
             $this->logger,
         );
@@ -88,6 +107,18 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
             ->with($this->request)
             ->willReturn(self::SUSPICIOUS_NOTE);
 
+        $this->postDeliveryExecutionScoringRequestValidator
+            ->expects(self::once())
+            ->method('getNotEnoughBasisForAssessment')
+            ->with($this->request)
+            ->willReturn(false);
+
+        $this->postDeliveryExecutionScoringRequestValidator
+            ->expects(self::once())
+            ->method('getNotEnoughBasisForAssessmentNote')
+            ->with($this->request)
+            ->willReturn(self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE);
+
         $this
             ->deliveryExecutionScoringCreator
             ->expects(self::once())
@@ -98,7 +129,10 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
                 self::NOTE,
                 false,
                 self::SUSPICIOUS_NOTE,
-                self::TENANT_ID
+                false,
+                self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE,
+                false,
+                self::TENANT_ID,
             )
             ->willThrowException(DeliveryExecutionScoringAlreadyExistsException::fromAlreadyExists(self::DELIVERY_EXECUTION_ID, self::USER_ID));
 
@@ -138,6 +172,30 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
             ->with($this->request)
             ->willReturn(self::SUSPICIOUS_NOTE);
 
+        $this->postDeliveryExecutionScoringRequestValidator
+            ->expects(self::once())
+            ->method('getNotEnoughBasisForAssessment')
+            ->with($this->request)
+            ->willReturn(false);
+
+        $this->postDeliveryExecutionScoringRequestValidator
+            ->expects(self::once())
+            ->method('getNotEnoughBasisForAssessmentNote')
+            ->with($this->request)
+            ->willReturn(self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE);
+
+        $sessionToken = $this->createMock(SessionToken::class);
+        $sessionToken
+            ->expects(self::once())
+            ->method('isAppeal')
+            ->willReturn(true);
+
+        $this->sessionInterruptionChecker
+            ->expects(self::once())
+            ->method('check')
+            ->with(self::USER_ID, self::TENANT_ID)
+            ->willReturn($sessionToken);
+
         $this
             ->deliveryExecutionScoringCreator
             ->expects(self::once())
@@ -148,6 +206,9 @@ class PostDeliveryExecutionScoringActionTest extends TestCase
                 self::NOTE,
                 false,
                 self::SUSPICIOUS_NOTE,
+                false,
+                self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE,
+                true,
                 self::TENANT_ID
             )
             ->willReturn($this->deliveryExecutionScoring);

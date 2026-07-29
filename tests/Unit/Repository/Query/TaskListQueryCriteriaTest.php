@@ -23,7 +23,7 @@ final class TaskListQueryCriteriaTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->subject = new TaskListQueryCriteria('tenant-1');
+        $this->subject = new TaskListQueryCriteria('tenant-1', 'item');
     }
 
     /**

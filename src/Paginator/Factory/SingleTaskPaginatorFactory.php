@@ -11,6 +11,7 @@ namespace App\Paginator\Factory;
 
 use App\Domain\Collection\ItemCollection;
 use App\Domain\Collection\TaskCollection;
+use App\Domain\Collection\TestCollection;
 use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
@@ -24,18 +25,23 @@ readonly class SingleTaskPaginatorFactory
 {
     public function __construct(
         private TaskRepository $taskRepository,
-        private DeliveryExecutionScoringRepository $deliveryExecutionScoringRepository,
-    )
-    { }
+        private DeliveryExecutionScoringRepository $deliveryExecutionScoringRepository
+    ) { }
 
-    public function create(Task $currentTask, User $user): SingleTaskPaginator
+    public function create(
+        Task $currentTask,
+        User $user,
+        ?array $scorersToReview = null,
+        bool $isReadOnly = false
+    ): SingleTaskPaginator
     {
-        $assigneeTasks = $this->getAssigneeTasks($currentTask, $user);
+        $assigneeTasks = $this->getAssigneeTasks($currentTask, $user, $isReadOnly);
         $position = $this->getNextTaskIndex($currentTask, $assigneeTasks);
         $numberOfTasks = $assigneeTasks->count();
         $numberOfScoredTasks = $assigneeTasks->getScored()->count();
+        $numberOfSubmittedTasks = $assigneeTasks->getSubmitted()->count();
 
-        $linkedTasks = $this->getLinkedTasks($currentTask);
+        $linkedTasks = $this->getLinkedTasks($currentTask, $scorersToReview);
 
         return new SingleTaskPaginator(
             $currentTask,
@@ -45,14 +51,17 @@ readonly class SingleTaskPaginatorFactory
             $this->getNextTask($currentTask, $assigneeTasks),
             $numberOfTasks,
             $numberOfScoredTasks,
+            $numberOfSubmittedTasks,
             $this->getOrderedItems($assigneeTasks),
-            $this->getDeliveryExecutionScoring($currentTask, $user)
+            $this->getOrderedTests($assigneeTasks),
+            $this->getDeliveryExecutionScoring($currentTask, $user),
+            $this->getLinkedTasksDeliveryExecutionScoring($currentTask, $scorersToReview)
         );
     }
 
-    private function getAssigneeTasks(Task $currentTask, User $user): TaskCollection
+    private function getAssigneeTasks(Task $currentTask, User $user, bool $isReadOnly = false): TaskCollection
     {
-        return $this->taskRepository->getAssigneeTasksWithUserLti($currentTask, $user);
+        return $this->taskRepository->getAssigneeTasksWithUserLti($currentTask, $user->getUsername(), $isReadOnly);
     }
 
     private function getPreviousTask(Task $currentTask, TaskCollection $tasks): ?Task
@@ -106,33 +115,80 @@ readonly class SingleTaskPaginatorFactory
         }
     }
 
-    private function getLinkedTasks(Task $task): ?TaskCollection
+    private function getLinkedTasks(
+        Task $task,
+        ?array $scorersToReview = null
+    ): ?TaskCollection
     {
-        return $task->isReview() ? $this->taskRepository->findLinkedTasks($task) : null;
+        return $task->isReview() ? $this->taskRepository->findLinkedTasks($task, $scorersToReview) : null;
     }
 
     private function getOrderedItems(TaskCollection $assigneeTasks): ItemCollection
     {
-        return new ItemCollection(
-            array_map(
-                static function (Task $task) {
-                    return $task->getItem();
-                },
-                $assigneeTasks->getValues()
-            )
-        );
+        $items = [];
+
+        /** @var Task $task */
+        foreach ($assigneeTasks->getValues() as $task) {
+            if (!$task->getItemAttempt()) {
+                continue;
+            }
+
+            $item = $task->getItem();
+            $itemId = $item->getId()->asString();
+
+            if (!isset($items[$itemId])) {
+                $items[$itemId] = $item;
+            }
+        }
+
+        return new ItemCollection(array_values($items));
+    }
+
+    private function getOrderedTests(TaskCollection $assigneeTasks): TestCollection
+    {
+        $tests = [];
+
+        /** @var Task $task */
+        foreach ($assigneeTasks->getValues() as $task) {
+            if (!$task->getTestAttempt()) {
+                continue;
+            }
+
+            $test = $task->getTest();
+            $testId = $test->getId()->asString();
+
+            if (!isset($tests[$testId])) {
+                $tests[$testId] = $test;
+            }
+        }
+
+        return new TestCollection(array_values($tests));
     }
 
     private function getDeliveryExecutionScoring(Task $task, User $user): ?DeliveryExecutionScoring
     {
         try {
             return $this->deliveryExecutionScoringRepository->findByTaoDeliveryExecutionIdAndUserId(
-                $task->getItemAttempt()->getTaoDeliveryExecutionId(),
-                $user->getUsername()
+                $task->getTaoDeliveryExecutionId(),
+                $user->getUsername(),
+                $task->isAppeal()
             );
-        } catch (DeliveryExecutionScoringNotFoundException $e)
-        {
+        } catch (DeliveryExecutionScoringNotFoundException $e) {
             return null;
         }
+    }
+
+    public function getLinkedTasksDeliveryExecutionScoring(Task $currentTask, ?array $scorersToReview): ?array
+    {
+        if (empty($scorersToReview)) {
+            return null;
+        }
+
+        $linkedTasksDeliveryExecutionScoring = [];
+        foreach ($scorersToReview as $scorer) {
+            $linkedTasksDeliveryExecutionScoring[] = $this->getDeliveryExecutionScoring($currentTask, new User($scorer));
+        }
+
+        return $linkedTasksDeliveryExecutionScoring;
     }
 }

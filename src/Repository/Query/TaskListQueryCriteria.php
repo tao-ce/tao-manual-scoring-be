@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -18,15 +18,24 @@ use App\Repository\TaskRepository;
 
 class TaskListQueryCriteria extends AbstractQueryCriteria
 {
+    public const QUERY_SCOPE_KEY = 'scope';
+    public const QUERY_SCOPE_ITEM = 'item';
+    public const QUERY_SCOPE_TEST = 'test';
     private ?User $targetUser = null;
     private ?Task $task = null;
 
+    private string $scope = self::QUERY_SCOPE_ITEM;
     private string $tenantId;
 
     public function __construct(
-        string $tenantId
+        string $tenantId,
+        ?string $scope = null,
     ) {
         $this->tenantId = $tenantId;
+
+        if ($scope === self::QUERY_SCOPE_TEST) {
+            $this->scope = self::QUERY_SCOPE_TEST;
+        }
     }
 
     public function setTargetUser(?User $targetUser): self
@@ -57,7 +66,22 @@ class TaskListQueryCriteria extends AbstractQueryCriteria
         return $parameters;
     }
 
+
     public function getAllowedFilterByParameters(): array
+    {
+        return $this->scope === self::QUERY_SCOPE_TEST ?
+            $this->getAllowedTestsFilterByParameters() :
+            $this->getAllowedItemsFilterByParameters();
+    }
+
+    public function getAllowedOrderByParameters(): array
+    {
+        return $this->scope === self::QUERY_SCOPE_TEST ?
+            $this->getAllowedTestOrderByParameters() :
+            $this->getAllowedItemsOrderByParameters();
+    }
+
+    private function getAllowedItemsFilterByParameters(): array
     {
         return [
             'itemId' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_ITEM, 'qtiIdentifier'),
@@ -65,10 +89,23 @@ class TaskListQueryCriteria extends AbstractQueryCriteria
             'bookmarked' => BooleanParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'bookmarked'),
             'status' => ArrayParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'status'),
             'type' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'type'),
+            'appeal' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'appeal'),
         ];
     }
 
-    public function getAllowedOrderByParameters(): array
+    private function getAllowedTestsFilterByParameters(): array
+    {
+        return [
+            'testId' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TEST, 'testQtiIdentifier'),
+            'deliveryId' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TEST, 'taoDeliveryId'),
+            'bookmarked' => BooleanParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'bookmarked'),
+            'status' => ArrayParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'status'),
+            'type' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'type'),
+            'appeal' => MixedParameter::fromConditionAnd(TaskRepository::DQL_ALIAS_TASK, 'appeal'),
+        ];
+    }
+
+    private function getAllowedItemsOrderByParameters(): array
     {
         return [
             'id' => TaskRepository::DQL_ALIAS_TASK.'.id',
@@ -76,6 +113,18 @@ class TaskListQueryCriteria extends AbstractQueryCriteria
             'itemId' => TaskRepository::DQL_ALIAS_ITEM.'.qtiIdentifier',
             'deliveryId' => TaskRepository::DQL_ALIAS_ITEM.'.taoDeliveryId',
             'deliveryExecutionId' => TaskRepository::DQL_ALIAS_ITEM_ATTEMPT.'.taoDeliveryExecutionId',
+            'orderNumber' => TaskRepository::DQL_ALIAS_TASK.'.orderNumber',
+        ];
+    }
+
+    private function getAllowedTestOrderByParameters(): array
+    {
+        return [
+            'id' => TaskRepository::DQL_ALIAS_TASK.'.id',
+            'scoredAt' => TaskRepository::DQL_ALIAS_TASK.'.scoredAt',
+            'testId' => TaskRepository::DQL_ALIAS_TEST.'.testQtiIdentifier',
+            'deliveryId' => TaskRepository::DQL_ALIAS_TEST.'.taoDeliveryId',
+            'deliveryExecutionId' => TaskRepository::DQL_ALIAS_TEST_ATTEMPT.'.taoDeliveryExecutionId',
             'orderNumber' => TaskRepository::DQL_ALIAS_TASK.'.orderNumber',
         ];
     }
@@ -90,5 +139,10 @@ class TaskListQueryCriteria extends AbstractQueryCriteria
         $this->task = $task;
 
         return $this;
+    }
+
+    public function isScopeTest(): bool
+    {
+        return $this->scope === self::QUERY_SCOPE_TEST;
     }
 }

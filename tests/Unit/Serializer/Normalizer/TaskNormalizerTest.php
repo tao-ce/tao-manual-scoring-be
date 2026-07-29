@@ -14,12 +14,14 @@ use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Domain\ValueObject\Id\TaskId;
+use App\Domain\ValueObject\TaskType;
 use App\Lti\Generator\LtiLinkGeneratorInterface;
 use App\Lti\Generator\LtiLinkGeneratorRegistry;
 use App\Lti\Model\LtiLink;
 use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
 use App\Model\TaskScore\TaskScore;
+use App\Repository\SessionTokenRepository;
 use App\Serializer\Normalizer\TaskNormalizer;
 use Carbon\Carbon;
 use PHPUnit\Framework\TestCase;
@@ -34,6 +36,7 @@ class TaskNormalizerTest extends TestCase
     private TaskNormalizer $subject;
 
     private LtiLinkGeneratorRegistry $ltiLinkGeneratorMock;
+    private SessionTokenRepository $sessionTokenRepositoryMock;
 
     private Security $securityMock;
 
@@ -41,9 +44,11 @@ class TaskNormalizerTest extends TestCase
     {
         $this->ltiLinkGeneratorMock = $this->createMock(LtiLinkGeneratorRegistry::class);
         $this->securityMock = $this->createMock(Security::class);
+        $this->sessionTokenRepositoryMock = $this->createMock(SessionTokenRepository::class);
         $this->subject = new TaskNormalizer(
             $this->securityMock,
             $this->ltiLinkGeneratorMock,
+            $this->sessionTokenRepositoryMock
         );
     }
 
@@ -62,7 +67,7 @@ class TaskNormalizerTest extends TestCase
 
     public function testNormalizeSingleTask(): void
     {
-        $ltiLink = new LtiLink('url', ['foo' => 'bar']);
+        $ltiLink = new LtiLink('url', ['foo' => 'bar'], 'scorer1', false);
 
         $generator = $this->createMock(LtiLinkGeneratorInterface::class);
         $generator->method('generate')->willReturn($ltiLink);
@@ -112,6 +117,10 @@ class TaskNormalizerTest extends TestCase
             ->expects(self::once())
             ->method('getTaoDeliveryId')
             ->willReturn('taoDeliveryId');
+        $itemMock
+            ->expects(self::once())
+            ->method('getTestTitle')
+            ->willReturn('');
 
         $taskMock = $this->getTaskMock();
         $taskMock
@@ -133,6 +142,7 @@ class TaskNormalizerTest extends TestCase
                 'id' => '123',
                 'status' => 'scored',
                 'note' => 'task note',
+                'isAppeal' => false,
                 'bookmarked' => false,
                 'highlights' => [1, 2, 3],
                 'outcomeDeclarations' => [
@@ -147,8 +157,8 @@ class TaskNormalizerTest extends TestCase
                         'value' => 1,
                     ],
                 ],
-                'test' => [
-                    'title' => '',
+                'delivery' => [
+                    'testTitle' => '',
                 ],
                 'item' => [
                     'qtiIdentifier' => 'itemQtiIdentifier',
@@ -170,7 +180,7 @@ class TaskNormalizerTest extends TestCase
 
     public function testNormalizeSingleTaskWithoutOutcomeDeclaration(): void
     {
-        $ltiLink = new LtiLink('url', ['foo' => 'bar']);
+        $ltiLink = new LtiLink('url', ['foo' => 'bar'], 'scorer1', false);
 
         $generator = $this->createMock(LtiLinkGeneratorInterface::class);
         $generator->method('generate')->willReturn($ltiLink);
@@ -197,6 +207,10 @@ class TaskNormalizerTest extends TestCase
             ->expects(self::once())
             ->method('getTaoDeliveryId')
             ->willReturn('taoDeliveryId');
+        $itemMock
+            ->expects(self::once())
+            ->method('getTestTitle')
+            ->willReturn('');
 
         $taskMock = $this->getTaskMock();
         $taskMock
@@ -207,17 +221,22 @@ class TaskNormalizerTest extends TestCase
             ->expects(self::atLeastOnce())
             ->method('getItem')
             ->willReturn($itemMock);
+        $taskMock
+            ->expects(self::once())
+            ->method('getTest')
+            ->willReturn(null);
 
         self::assertSame(
             [
                 'id' => '123',
                 'status' => 'scored',
                 'note' => 'task note',
+                'isAppeal' => false,
                 'bookmarked' => false,
                 'highlights' => [1, 2, 3],
                 'outcomeDeclarations' => [],
-                'test' => [
-                    'title' => '',
+                'delivery' => [
+                    'testTitle' => '',
                 ],
                 'item' => [
                     'qtiIdentifier' => 'itemQtiIdentifier',
@@ -240,6 +259,7 @@ class TaskNormalizerTest extends TestCase
     public function testNormalizeTaskList(): void
     {
         $outcomeDeclarationMock1 = $this->createMock(OutcomeDeclaration::class);
+        $outcomeDeclarationMock1->method('hasScoringScale')->willReturn(false);
         $outcomeDeclarationMock1
             ->method('getQtiIdentifier')
             ->willReturn('qtiIdentifier1');
@@ -262,6 +282,7 @@ class TaskNormalizerTest extends TestCase
 
 
         $outcomeDeclarationMock2 = $this->createMock(OutcomeDeclaration::class);
+        $outcomeDeclarationMock2->method('hasScoringScale')->willReturn(false);
         $outcomeDeclarationMock2
             ->method('getQtiIdentifier')
             ->willReturn('qtiIdentifier2');
@@ -283,6 +304,7 @@ class TaskNormalizerTest extends TestCase
             ->willReturn(321);
 
         $itemMock = $this->createMock(Item::class);
+        $itemMock->method('getQtiIdentifier')->willReturn('itemId');
         $itemMock
             ->expects(self::once())
             ->method('getOutcomeDeclarations')
@@ -295,13 +317,16 @@ class TaskNormalizerTest extends TestCase
         $taskMock
             ->method('getItem')
             ->willReturn($itemMock);
+        $taskMock
+            ->method('getItemQtiId')
+            ->willReturn('itemId');
 
         self::assertSame(
             [
                 'id' => '123',
                 'note' => 'task note',
+                'isAppeal' => false,
                 'bookmarked' => false,
-                'itemId' => 'itemId',
                 'outcomeDeclarations' => [
                     [
                         'taskScoreId' => '',
@@ -328,6 +353,7 @@ class TaskNormalizerTest extends TestCase
                     'value' => 2,
                     'maximumValue' => 444,
                 ],
+                'itemId' => 'itemId',
             ],
             $this->subject->normalize(
                 $taskMock,
@@ -363,7 +389,7 @@ class TaskNormalizerTest extends TestCase
 
         $itemMock = $this->createMock(Item::class);
         $itemMock
-            ->expects($this->once())
+            ->expects(self::exactly(2))
             ->method('getOutcomeDeclarations')
             ->willReturn(new OutcomeDeclarationCollection([$outcomeDeclarationMock]));
 
@@ -373,9 +399,10 @@ class TaskNormalizerTest extends TestCase
             ->method('getId')
             ->willReturn(new TaskId('123'));
         $taskMock
-            ->expects(self::once())
+            ->expects(self::exactly(4))
             ->method('getItem')
             ->willReturn($itemMock);
+
         $taskMock
             ->expects(self::once())
             ->method('getNote')
@@ -385,15 +412,24 @@ class TaskNormalizerTest extends TestCase
             ->method('getHighlights')
             ->willReturn([1, 2, 3]);
         $taskMock
-            ->expects(self::once())
+            ->expects(self::exactly(2))
             ->method('getScoreByOutcomeDeclaration')
             ->with($outcomeDeclarationMock)
             ->willReturn($taskScoreMock);
+        $taskMock
+            ->expects(self::once())
+            ->method('isAppeal')
+            ->willReturn(true);
+        $taskMock
+            ->expects(self::once())
+            ->method('getType')
+            ->willReturn(TaskType::scoring());
 
         $this->assertSame(
             [
                 'id' => '123',
                 'note' => 'foo',
+                'isAppeal' => true,
                 'highlights' => [1, 2, 3],
                 'outcomeDeclarations' => [
                     [
@@ -406,6 +442,11 @@ class TaskNormalizerTest extends TestCase
                 'enrollment' => [
                     'userName' => '',
                 ],
+                'type' => 'scoring',
+                'totalScore' => [
+                    'value' => 123,
+                    'maximumValue' => 0,
+                ]
             ],
             $this->subject->normalize(
                 $taskMock,

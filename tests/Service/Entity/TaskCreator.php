@@ -9,10 +9,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Entity;
 
-use App\Domain\Entity\Enrollment;
 use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\Task;
+use App\Domain\Entity\User;
 use App\Domain\ValueObject\TaskType;
+use App\Factory\TaskScoreFactory;
 use Carbon\Carbon;
 use Random\RandomException;
 use ReflectionException;
@@ -24,6 +25,30 @@ class TaskCreator extends AbstractEntityCreator
     private const STATUS_SUBMITTED = 'submitted';
 
     private static $taskCounter = 0;
+    private ?User $targetUser = null;
+    private ?string $sessionTokenId = null;
+
+    public function setTargetUser(?User $user): self
+    {
+        $this->targetUser = $user;
+        return $this;
+    }
+
+    public function getTargetUser(): ?User
+    {
+        return $this->targetUser;
+    }
+
+    public function setSessionTokenId(?string $sessionTokenId): self
+    {
+        $this->sessionTokenId = $sessionTokenId;
+        return $this;
+    }
+
+    public function getSessionTokenId(): ?string
+    {
+        return $this->sessionTokenId;
+    }
 
     /**
      * @throws ReflectionException
@@ -32,9 +57,8 @@ class TaskCreator extends AbstractEntityCreator
         int $numTasksToCreate,
         ItemAttempt $itemAttempt,
         string $type,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
-        string $note = null,
+        ?string $note = null,
         bool $isBookmarked = false,
         bool $withHighlights = false
     ): array {
@@ -42,7 +66,6 @@ class TaskCreator extends AbstractEntityCreator
             $createdTasks[] = $this->createTaskEntity(
                 $itemAttempt,
                 $type,
-                $enrollment,
                 $status,
                 $note,
                 $isBookmarked,
@@ -62,9 +85,8 @@ class TaskCreator extends AbstractEntityCreator
     public function createScoringTasks(
         int $numTasksToCreate,
         ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
-        string $note = null,
+        ?string $note = null,
         bool $isBookmarked = false,
         bool $withHighlights = false
     ): array {
@@ -72,7 +94,6 @@ class TaskCreator extends AbstractEntityCreator
             $numTasksToCreate,
             $itemAttempt,
             'scoring',
-            $enrollment,
             $status,
             $note,
             $isBookmarked,
@@ -87,9 +108,8 @@ class TaskCreator extends AbstractEntityCreator
     public function createReviewTasks(
         int $numTasksToCreate,
         ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
-        string $note = null,
+        ?string $note = null,
         bool $isBookmarked = false,
         bool $withHighlights = false
     ): array {
@@ -97,7 +117,6 @@ class TaskCreator extends AbstractEntityCreator
             $numTasksToCreate,
             $itemAttempt,
             'review',
-            $enrollment,
             $status,
             $note,
             $isBookmarked,
@@ -111,16 +130,14 @@ class TaskCreator extends AbstractEntityCreator
     public function createTask(
         ItemAttempt $itemAttempt,
         string $type,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
-        string $note = null,
+        ?string $note = null,
         bool $isBookmarked = false,
         bool $withHighlights = false
     ): Task {
         $task = $this->createTaskEntity(
             $itemAttempt,
             $type,
-            $enrollment,
             $status,
             $note,
             $isBookmarked,
@@ -140,11 +157,10 @@ class TaskCreator extends AbstractEntityCreator
      */
     public function createRandomNumberOfScoringTasks(
         ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
         bool $isBookmarked = false
     ): array {
-        return $this->createTasks(random_int(1, 10), $itemAttempt, 'scoring', $enrollment, $status, null, $isBookmarked);
+        return $this->createTasks(random_int(1, 10), $itemAttempt, 'scoring', $status, null, $isBookmarked);
     }
 
     /**
@@ -153,11 +169,10 @@ class TaskCreator extends AbstractEntityCreator
      */
     public function createRandomNumberOfReviewTasks(
         ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
         bool $isBookmarked = false
     ): array {
-        return $this->createTasks(random_int(1, 10), $itemAttempt, 'review', $enrollment, $status, null, $isBookmarked);
+        return $this->createTasks(random_int(1, 10), $itemAttempt, 'review', $status, null, $isBookmarked);
     }
 
     /**
@@ -165,10 +180,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfUnscoredScoringTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfScoringTasks($itemAttempt, $enrollment);
+        return $this->createRandomNumberOfScoringTasks($itemAttempt);
     }
 
     /**
@@ -176,10 +190,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfBookmarkedScoredScoringTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfScoringTasks($itemAttempt, $enrollment, self::STATUS_SCORED, true);
+        return $this->createRandomNumberOfScoringTasks($itemAttempt, self::STATUS_SCORED, true);
     }
 
     /**
@@ -187,10 +200,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfUnscoredReviewTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfReviewTasks($itemAttempt, $enrollment);
+        return $this->createRandomNumberOfReviewTasks($itemAttempt);
     }
 
     /**
@@ -198,10 +210,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfScoredScoringTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfScoringTasks($itemAttempt, $enrollment, self::STATUS_SCORED);
+        return $this->createRandomNumberOfScoringTasks($itemAttempt, self::STATUS_SCORED);
     }
 
     /**
@@ -209,10 +220,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfScoredScoringBookmarkedTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfScoringTasks($itemAttempt, $enrollment, self::STATUS_SCORED, true);
+        return $this->createRandomNumberOfScoringTasks($itemAttempt, self::STATUS_SCORED, true);
     }
 
     /**
@@ -220,10 +230,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfScoredReviewTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfReviewTasks($itemAttempt, $enrollment, self::STATUS_SCORED);
+        return $this->createRandomNumberOfReviewTasks($itemAttempt, self::STATUS_SCORED);
     }
 
     /**
@@ -231,10 +240,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfScoredReviewBookmarkedTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfReviewTasks($itemAttempt, $enrollment, self::STATUS_SCORED, true);
+        return $this->createRandomNumberOfReviewTasks($itemAttempt, self::STATUS_SCORED, true);
     }
 
     /**
@@ -242,10 +250,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfSubmittedScoringTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfScoringTasks($itemAttempt, $enrollment, self::STATUS_SUBMITTED);
+        return $this->createRandomNumberOfScoringTasks($itemAttempt, self::STATUS_SUBMITTED);
     }
 
     /**
@@ -253,10 +260,9 @@ class TaskCreator extends AbstractEntityCreator
      * @throws ReflectionException
      */
     public function createRandomNumberOfSubmittedReviewTasks(
-        ItemAttempt $itemAttempt,
-        Enrollment $enrollment = null
+        ItemAttempt $itemAttempt
     ): array {
-        return $this->createRandomNumberOfReviewTasks($itemAttempt, $enrollment, self::STATUS_SUBMITTED);
+        return $this->createRandomNumberOfReviewTasks($itemAttempt, self::STATUS_SUBMITTED);
     }
 
     /**
@@ -265,14 +271,13 @@ class TaskCreator extends AbstractEntityCreator
     public function createTasksOfEachStatus(
         int $numTasksToCreate,
         ItemAttempt $itemAttempt,
-        ?Enrollment $enrollment = null,
         string $type = 'scoring'
     ): array {
         $statuses = [self::STATUS_UNSCORED, self::STATUS_SCORED, self::STATUS_SUBMITTED];
 
         $tasksCreated = [];
         foreach ($statuses as $status) {
-            $tasks = $this->createTasks($numTasksToCreate, $itemAttempt, $type, $enrollment, $status);
+            $tasks = $this->createTasks($numTasksToCreate, $itemAttempt, $type, $status);
             foreach ($tasks as $task) {
                 $tasksCreated[] = $task;
             }
@@ -287,29 +292,34 @@ class TaskCreator extends AbstractEntityCreator
     private function createTaskEntity(
         ItemAttempt $itemAttempt,
         string $type,
-        Enrollment $enrollment = null,
         string $status = self::STATUS_UNSCORED,
-        string $note = null,
-        bool $isBookmarked = null,
+        ?string $note = null,
+        ?bool $isBookmarked = null,
         bool $withHighlights = false
     ): Task {
         ++self::$taskCounter;
 
-        $task = new Task($itemAttempt, TaskType::fromString($type));
+        $userId = $this->targetUser !== null
+            ? $this->targetUser->getUsername()
+            : $itemAttempt->getTaoTestTakerId();
+
+        $task = new Task(
+            TaskType::fromString($type),
+            $userId,
+            $this->sessionTokenId
+        );
+        $task->setItemAttempt($itemAttempt);
 
         $this->setId($task);
 
         $task->setStatus($status)
             ->setNote($note ?? uniqid('', true));
 
-        if ($enrollment) {
-            $task->setEnrollment($enrollment);
-        }
-
         // Each odd task is bookmarked
         $task->setBookmarked($isBookmarked ?? (bool)(self::$taskCounter % 2));
         if (in_array($status, [self::STATUS_SCORED, self::STATUS_SUBMITTED], true)) {
             $task->setScoredAt(Carbon::now()->addSeconds(self::$taskCounter));
+            $this->addScoresToTask($itemAttempt, $task);
         }
 
         if ($withHighlights) {
@@ -332,5 +342,16 @@ class TaskCreator extends AbstractEntityCreator
         $this->entityManager->persist($task);
 
         return $task;
+    }
+
+    private function addScoresToTask(ItemAttempt $itemAttempt, Task $task): void
+    {
+        $item = $itemAttempt->getItem();
+        $outcomeDeclarations = $item->getOutcomeDeclarations();
+
+        foreach ($outcomeDeclarations as $outcomeDeclaration) {
+            $taskScore = TaskScoreFactory::create($outcomeDeclaration, null, 5);
+            $task->getTaskScores()->add($taskScore);
+        }
     }
 }

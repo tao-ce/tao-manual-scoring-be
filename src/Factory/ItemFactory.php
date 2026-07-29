@@ -27,7 +27,7 @@ class ItemFactory
         string $title,
         Delivery $delivery,
         ?string $locale = null,
-        array $categories = null,
+        ?array $categories = null,
         int $orderNumber = 0
     ): Item {
         if ('' === $qtiIdentifier) {

@@ -14,9 +14,12 @@ use App\Validator\Auth\Jwt\ExchangeTokenRequestValidator;
 use App\Validator\Exception\RequestValidationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use App\Tests\Traits\SqlCountingTrait;
 
 class ExchangeTokenRequestValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use HttpRequestTestingTrait;
 
     private ExchangeTokenRequestValidator $validator;

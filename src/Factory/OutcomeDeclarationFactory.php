@@ -30,7 +30,8 @@ class OutcomeDeclarationFactory
             (int) $outcomeDeclarationData['normalMinimum'],
             (int) $outcomeDeclarationData['normalMaximum'],
             !empty($outcomeDeclarationData['interpretation']) ? $outcomeDeclarationData['interpretation'] : null,
-            !empty($outcomeDeclarationData['longInterpretation']) ? $outcomeDeclarationData['longInterpretation'] : null
+            !empty($outcomeDeclarationData['longInterpretation']) ? $outcomeDeclarationData['longInterpretation'] : null,
+            !empty($outcomeDeclarationData['scoringScale']) ? $outcomeDeclarationData['scoringScale'] : [],
         );
     }
 
@@ -43,6 +44,7 @@ class OutcomeDeclarationFactory
             $outcomeDeclaration['maximumValue'],
             $outcomeDeclaration['interpretation'],
             $outcomeDeclaration['longInterpretation'],
+            $outcomeDeclaration['scoringScale'] ?? []
         );
     }
 }

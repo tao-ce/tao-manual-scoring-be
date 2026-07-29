@@ -18,6 +18,7 @@ final class LtiPayloadProcessorErrorCode
     public const EMPTY_DELIVERY_IDS_CODE = 'empty_delivery_ids';
     public const EMPTY_TEST_TAKER_IDS_CODE = 'empty_test_takers_ids';
     public const REVIEWER_IS_SCORER = 'reviewer_is_scorer';
+    public const SCORER_NOT_FOUND = 'scorer_not_found';
     public const INVALID_SCORING_CATEGORY = 'invalid_scoring_category';
     public const INVALID_CUSTOM_CLAIM_ARGUMENT = 'invalid_custom_claim_argument';
     public const CUSTOM_CLAIM_ARGUMENT_REQUIRED = 'custom_claim_argument_required';
@@ -111,6 +112,11 @@ final class LtiPayloadProcessorErrorCode
         return self::fromString(self::REVIEWER_IS_SCORER);
     }
 
+    public static function scorerNotFound(): self
+    {
+        return self::fromString(self::SCORER_NOT_FOUND);
+    }
+
     public static function invalidScoringCategory(): self
     {
         return self::fromString(self::INVALID_SCORING_CATEGORY);
@@ -124,5 +130,20 @@ final class LtiPayloadProcessorErrorCode
     public static function customClaimArgumentRequired(): self
     {
         return self::fromString(self::CUSTOM_CLAIM_ARGUMENT_REQUIRED);
+    }
+
+    public static function deliveryAndTestTakerIdOrDeliveryExecutionsNotFound(): self
+    {
+        return self::fromString('delivery_and_test_taker_id_or_delivery_executions_not_found');
+    }
+
+    public static function noTasksToPreviewForDeliveryExecutionIds(): self
+    {
+        return self::fromString('no_tasks_to_preview_delivery_execution_ids');
+    }
+
+    public static function noTasksToPreviewForDeliveryAndTestTakerIds(): self
+    {
+        return self::fromString('no_tasks_to_preview_delivery_and_test_taker_ids');
     }
 }

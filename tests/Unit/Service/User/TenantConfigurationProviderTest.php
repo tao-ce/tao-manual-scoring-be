@@ -46,15 +46,19 @@ class TenantConfigurationProviderTest extends TestCase
     {
         $isSuggestedScoringEnabledFeatureFlag = new FeatureFlag($this->getIsSuggestedScoringEnabledFlagName(), 'false');
         $isSuspiciousScoringEnabledFeatureFlag = new FeatureFlag($this->getIsSuspiciousScoringEnabledFlagName(), 'true');
+        $isNotEnoughBasisForAssessmentFeatureFlag = new FeatureFlag($this->getIsNotEnoughBasisForAssessmentFlagName(), 'true');
+        $isItemReviewMarkingSymbolsEnabledFeatureFlag = new FeatureFlag($this->getIsItemReviewMarkingSymbolsEnabledFlagName(), 'true');
+        $isItemReviewHighlighterEnabledFeatureFlag = new FeatureFlag($this->getIsItemReviewHighlighterEnabledFlagName(), 'false');
+        $isActivityLogEnabledFeatureFlag = new FeatureFlag($this->getIsActivityLogEnabledFlagName(), 'true');
         $deliverTypeConfig = new Configuration('deliver_type', 'some_value');
         $thirdPartyConfig = new Configuration('thirdParty', ['userpilot' => ['token' => 'test-token']]);
-        $cookiePolicyConfig = new Configuration('cookiePolicy', 
+        $cookiePolicyConfig = new Configuration('cookiePolicy',
             ['privacyPolicyLink' => 'https://example.com/privacy',
              'cookiePolicyLink' => 'https://example.com/cookies']);
 
         $tenantId = 'tenant';
         $this->featureFlagRepositoryMock
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(6))
             ->method('find')
             ->willReturnMap([
                 [
@@ -66,6 +70,26 @@ class TenantConfigurationProviderTest extends TestCase
                     $tenantId,
                     $this->getIsSuspiciousScoringEnabledFlagName(),
                     $isSuspiciousScoringEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsNotEnoughBasisForAssessmentFlagName(),
+                    $isNotEnoughBasisForAssessmentFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewMarkingSymbolsEnabledFlagName(),
+                    $isItemReviewMarkingSymbolsEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewHighlighterEnabledFlagName(),
+                    $isItemReviewHighlighterEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsActivityLogEnabledFlagName(),
+                    $isActivityLogEnabledFeatureFlag,
                 ]
             ]);
 
@@ -82,6 +106,10 @@ class TenantConfigurationProviderTest extends TestCase
             [
                 TenantConfigurationProvider::PARAM_IS_SUGGESTED_SCORING_ENABLED => false,
                 TenantConfigurationProvider::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED => true,
+                TenantConfigurationProvider::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => true,
+                TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED => true,
+                TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED => false,
+                TenantConfigurationProvider::PARAM_IS_ACTIVITY_LOG_ENABLED => true,
                 'tenantType' => 'some_value',
                 'userpilot' => ['token' => 'test-token'],
                 'cookiePolicy' => [
@@ -96,6 +124,10 @@ class TenantConfigurationProviderTest extends TestCase
     {
         $isSuggestedScoringEnabledFeatureFlag = new FeatureFlag($this->getIsSuggestedScoringEnabledFlagName(), 'false');
         $isSuspiciousScoringEnabledFeatureFlag = new FeatureFlag($this->getIsSuspiciousScoringEnabledFlagName(), 'false');
+        $isNotEnoughBasisForAssessmentFeatureFlag = new FeatureFlag($this->getIsNotEnoughBasisForAssessmentFlagName(), 'false');
+        $isItemReviewMarkingSymbolsEnabledFeatureFlag = new FeatureFlag($this->getIsItemReviewMarkingSymbolsEnabledFlagName(), 'false');
+        $isItemReviewHighlighterEnabledFeatureFlag = new FeatureFlag($this->getIsItemReviewHighlighterEnabledFlagName(), 'false');
+        $isActivityLogEnabledFeatureFlag = new FeatureFlag($this->getIsActivityLogEnabledFlagName(), 'false');
         $deliverTypeConfig = new Configuration('deliver_type', 'some_value');
         $cookiePolicyConfig = new Configuration('cookiePolicy', [
             'privacyPolicyLink' => 'https://example.com/privacy',
@@ -104,7 +136,7 @@ class TenantConfigurationProviderTest extends TestCase
 
         $tenantId = 'tenant';
         $this->featureFlagRepositoryMock
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(6))
             ->method('find')
             ->willReturnMap([
                 [
@@ -116,6 +148,26 @@ class TenantConfigurationProviderTest extends TestCase
                     $tenantId,
                     $this->getIsSuspiciousScoringEnabledFlagName(),
                     $isSuspiciousScoringEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsNotEnoughBasisForAssessmentFlagName(),
+                    $isNotEnoughBasisForAssessmentFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewMarkingSymbolsEnabledFlagName(),
+                    $isItemReviewMarkingSymbolsEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewHighlighterEnabledFlagName(),
+                    $isItemReviewHighlighterEnabledFeatureFlag,
+                ],
+                [
+                    $tenantId,
+                    $this->getIsActivityLogEnabledFlagName(),
+                    $isActivityLogEnabledFeatureFlag,
                 ]
             ]);
 
@@ -134,6 +186,10 @@ class TenantConfigurationProviderTest extends TestCase
             [
                 TenantConfigurationProvider::PARAM_IS_SUGGESTED_SCORING_ENABLED => false,
                 TenantConfigurationProvider::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED => false,
+                TenantConfigurationProvider::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => false,
+                TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED => false,
+                TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED => false,
+                TenantConfigurationProvider::PARAM_IS_ACTIVITY_LOG_ENABLED => false,
                 'tenantType' => 'some_value',
                 'userpilot' => [],
                 'cookiePolicy' => [
@@ -154,7 +210,7 @@ class TenantConfigurationProviderTest extends TestCase
         $tenantId = 'tenant';
 
         $this->featureFlagRepositoryMock
-            ->expects($this->exactly(2))
+            ->expects($this->exactly(6))
             ->method('find')
             ->willReturnMap([
                 [
@@ -166,6 +222,26 @@ class TenantConfigurationProviderTest extends TestCase
                     $tenantId,
                     $this->getIsSuspiciousScoringEnabledFlagName(),
                     new FeatureFlag($this->getIsSuspiciousScoringEnabledFlagName(), 'false'),
+                ],
+                [
+                    $tenantId,
+                    $this->getIsNotEnoughBasisForAssessmentFlagName(),
+                    new FeatureFlag($this->getIsNotEnoughBasisForAssessmentFlagName(), 'false'),
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewMarkingSymbolsEnabledFlagName(),
+                    new FeatureFlag($this->getIsItemReviewMarkingSymbolsEnabledFlagName(), 'false'),
+                ],
+                [
+                    $tenantId,
+                    $this->getIsItemReviewHighlighterEnabledFlagName(),
+                    new FeatureFlag($this->getIsItemReviewHighlighterEnabledFlagName(), 'false'),
+                ],
+                [
+                    $tenantId,
+                    $this->getIsActivityLogEnabledFlagName(),
+                    new FeatureFlag($this->getIsActivityLogEnabledFlagName(), 'false'),
                 ]
             ]);
 
@@ -184,6 +260,10 @@ class TenantConfigurationProviderTest extends TestCase
             [
                 'isSuggestedScoringEnabled' => true,
                 'isMarkAsSuspiciousForCheatingEnabled' => false,
+                'isMarkAsNotEnoughBasisForAssessment' => false,
+                'is_item_review_marking_symbols_enabled' => false,
+                'is_item_review_highlighter_enabled' => false,
+                'is_activity_log_enabled' => false,
                 'tenantType' => 'some_value',
                 'userpilot' => ['token' => 'test-token'],
                 'cookiePolicy' => [],
@@ -197,8 +277,28 @@ class TenantConfigurationProviderTest extends TestCase
         return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED);
     }
 
+    private function getIsNotEnoughBasisForAssessmentFlagName(): string
+    {
+        return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT);
+    }
+
     private function getIsSuggestedScoringEnabledFlagName(): string
     {
         return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_SUGGESTED_SCORING_ENABLED);
+    }
+
+    private function getIsItemReviewMarkingSymbolsEnabledFlagName(): string
+    {
+        return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED);
+    }
+
+    private function getIsItemReviewHighlighterEnabledFlagName(): string
+    {
+        return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED);
+    }
+
+    private function getIsActivityLogEnabledFlagName(): string
+    {
+        return sprintf('ms.%s', TenantConfigurationProvider::PARAM_IS_ACTIVITY_LOG_ENABLED);
     }
 }

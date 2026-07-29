@@ -18,7 +18,8 @@ readonly class OutcomeDeclaration implements JsonSerializable
         private int $minimumValue,
         private int $maximumValue,
         private ?string $interpretation = null,
-        private ?string $longInterpretation = null
+        private ?string $longInterpretation = null,
+        private ?array $scoringScale = []
     ) { }
 
     public function getId(): string
@@ -60,6 +61,27 @@ readonly class OutcomeDeclaration implements JsonSerializable
             'maximumValue' => $this->maximumValue,
             'interpretation' => $this->interpretation,
             'longInterpretation' => $this->longInterpretation,
+            'scoringScale' => $this->scoringScale
         ];
+    }
+
+    public function hasScoringScale(): bool
+    {
+        return !empty($this->scoringScale);
+    }
+
+    public function getScoringScale(): array
+    {
+        return $this->scoringScale;
+    }
+
+    public function getScoringScaleRange(): array
+    {
+        return array_keys($this->scoringScale['scale']);
+    }
+
+    public function getScoringScaleMap(): array
+    {
+        return $this->scoringScale['scale'];
     }
 }

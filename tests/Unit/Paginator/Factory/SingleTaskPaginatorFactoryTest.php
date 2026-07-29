@@ -18,6 +18,7 @@ use App\Repository\DeliveryExecutionScoringRepository;
 use App\Repository\TaskRepository;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class SingleTaskPaginatorFactoryTest extends TestCase
 {
@@ -146,6 +147,29 @@ final class SingleTaskPaginatorFactoryTest extends TestCase
         self::assertSame(self::NUMBER_OF_SCORED_TASKS, $paginator->getNumberOfScoredTasks());
         self::assertSame(self::CURRENT_TASK_ID, $paginator->getCurrentTask()->getId()->asString());
         self::assertCount(3, $paginator->getLinkedTasks());
+    }
+
+    public function testCreateWithScorersToReview(): void
+    {
+        $scorersToReview = ['teacher1', 'teacher2'];
+        $currentTaskMock = $this->createTaskMock(self::CURRENT_TASK_ID);
+        $currentTaskMock->method('isReview')->willReturn(true);
+        $userMock = $this->createMock(User::class);
+
+        $this->taskRepositoryMock
+            ->expects(self::once())
+            ->method('getAssigneeTasksWithUserLti')
+            ->willReturn(new TaskCollection([$currentTaskMock]));
+
+        $this->taskRepositoryMock
+            ->expects(self::once())
+            ->method('findLinkedTasks')
+            ->with($currentTaskMock, $scorersToReview)
+            ->willReturn(new TaskCollection());
+
+        $paginator = $this->subject->create($currentTaskMock, $userMock, $scorersToReview);
+
+        self::assertNotNull($paginator);
     }
 
     /**

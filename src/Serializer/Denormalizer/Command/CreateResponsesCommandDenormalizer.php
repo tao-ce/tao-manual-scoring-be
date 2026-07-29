@@ -17,7 +17,7 @@ final class CreateResponsesCommandDenormalizer implements DenormalizerInterface
     public function denormalize(
         $data,
         string $type,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): CreateResponsesCommand {
         return new CreateResponsesCommand(
@@ -37,7 +37,7 @@ final class CreateResponsesCommandDenormalizer implements DenormalizerInterface
         ];
     }
 
-    public function supportsDenormalization($data, string $type, string $format = null, array $context = []): bool
+    public function supportsDenormalization($data, string $type, ?string $format = null, array $context = []): bool
     {
         if (!is_array($data)) {
             return false;

@@ -11,10 +11,14 @@ namespace App\Serializer\Normalizer;
 
 use App\Domain\Entity\Item;
 use App\Domain\Entity\Task;
+use App\Domain\Entity\Test;
+use App\Domain\Exception\SessionTokenNotFoundException;
+use App\Domain\ValueObject\Id\SessionTokenId;
 use App\Lti\Generator\LtiLinkGeneratorRegistry;
 use App\Lti\Generator\SolarLtiLinkGenerator;
 use App\Lti\Model\LtiLink;
 use App\Model\OutcomeDeclaration\OutcomeDeclaration;
+use App\Repository\SessionTokenRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\Security\Core\Security;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
@@ -33,7 +37,8 @@ class TaskNormalizer implements NormalizerInterface
 
     public function __construct(
         Security $security,
-        LtiLinkGeneratorRegistry $ltiLinkFactory
+        LtiLinkGeneratorRegistry $ltiLinkFactory,
+        readonly private SessionTokenRepository $sessionTokenRepository,
     ) {
         $this->security = $security;
         $this->ltiLinkFactory = $ltiLinkFactory;
@@ -42,7 +47,7 @@ class TaskNormalizer implements NormalizerInterface
     /** @param Task $task */
     public function normalize(
         $task,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
 
@@ -57,14 +62,25 @@ class TaskNormalizer implements NormalizerInterface
     {
         $normalizedOutcomeDeclarations = $this->normalizeRichOutcomeDeclarations($task);
 
-        return [
+        $contextList =  [
             'id' => $task->getId()->asString(),
             'note' => $task->getNote(),
+            'isAppeal' => $task->isAppeal(),
             'bookmarked' => $task->isBookmarked(),
-            'itemId' => $task->getItemId(),
             'outcomeDeclarations' => $normalizedOutcomeDeclarations,
             'totalScore' => $this->normalizeTotalScoreData($normalizedOutcomeDeclarations),
         ];
+
+        if ($task->getItem()) {
+            $contextList['itemId'] = $task->getItemQtiId();
+        }
+
+        if ($task->getTest()) {
+            $contextList['testId'] = $task->getTestQtiId();
+        }
+
+
+        return $contextList;
     }
 
     private function normalizeForDefaultContext(Task $task, array $context): array
@@ -73,27 +89,63 @@ class TaskNormalizer implements NormalizerInterface
             'id' => $task->getId()->asString(),
             'status' => $task->getStatus(),
             'note' => $task->getNote(),
+            'isAppeal' => $task->isAppeal(),
             'bookmarked' => $task->isBookmarked(),
             'highlights' => $task->getHighlights(),
-            'outcomeDeclarations' => $this->normalizeRichOutcomeDeclarations($task),
-            'test' => $this->normalizeTest($task->getItem()),
-            'item' => $this->normalizeItem($task->getItem()),
+            'outcomeDeclarations' => $this->normalizeRichOutcomeDeclarations($task)
         ];
 
+        if ($task->getItem()) {
+            $normalizedData['delivery']['testTitle']  = $task->getItem()->getTestTitle();
+            $normalizedData['item']  = $this->normalizeItem($task->getItem());
+        }
+
+        if ($task->getTest()) {
+            $normalizedData['delivery']['testTitle']  = $task->getTest()->getTestTitle();
+            $normalizedData['test']  = $this->normalizeTest($task->getTest());
+        }
+
         if ($task->getUserId()) {
-            $normalizedData['ltiItemPreviewerLink'] = $this->normalizeLtiLink(
-                $this->getLtiLink(
-                    $task,
-                    $context[self::CONTEXT_LTI_CLIENT_ID],
-                    $context[self::CONTEXT_LTI_LOCALE] ?? null
-                )
-            );
+            try {
+                $ltiItemPreviewerLinks = [];
+                $sessionToken = $this->sessionTokenRepository->findById(new SessionTokenId($task->getSessionTokenId()));
+                $ltiItemPreviewerLinks[$task->getUserId()] = $this->normalizeLtiLink(
+                    $this->getLtiLink(
+                        $task,
+                        $context[self::CONTEXT_LTI_CLIENT_ID],
+                        $task->getUserId(),
+                        $sessionToken->isReadOnly(),
+                        $context[self::CONTEXT_LTI_LOCALE] ?? null
+                    )
+                );
+
+                if ($task->getType()->review()) {
+                    $scorersToReview = $sessionToken->getScorersToReview();
+                    if ($scorersToReview) {
+                        foreach ($scorersToReview as $scorer) {
+                            $ltiItemPreviewerLinks[$scorer] = $this->normalizeLtiLink(
+                                $this->getLtiLink(
+                                    $task,
+                                    $context[self::CONTEXT_LTI_CLIENT_ID],
+                                    $scorer,
+                                    true,
+                                    $context[self::CONTEXT_LTI_LOCALE] ?? null
+                                )
+                            );
+                        }
+                    }
+                }
+
+                $normalizedData['ltiItemPreviewerLinks'] = $ltiItemPreviewerLinks;
+            } catch (SessionTokenNotFoundException $e) {
+                $normalizedData['ltiItemPreviewerLinks'] = [];
+            }
         }
 
         return $normalizedData;
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof Task;
     }
@@ -105,31 +157,38 @@ class TaskNormalizer implements NormalizerInterface
         ];
     }
 
-    private function getLtiLink(Task $task, string $ltiClientId, string $ltiLocale = null): LtiLink
+    private function getLtiLink(Task $task, string $ltiClientId, string $scorerId, bool $isReadonly = false, ?string $ltiLocale = null): LtiLink
     {
         $factory = $this->ltiLinkFactory->get('DeliverSolar');
 
-        return $factory->generate(
-            $task,
-            [
-                'resultId' => $task->getItemAttempt()->getTaoDeliveryExecutionId(),
-                'itemRef' => $task->getItemId(),
-                SolarLtiLinkGenerator::PARAMETER_LTI_CLIENT_ID => $ltiClientId,
-                SolarLtiLinkGenerator::PARAMETER_LTI_LOCALE => $ltiLocale,
-            ]
-        );
+        $lti = [
+            'resultId' => $task->getTaoDeliveryExecutionId(),
+            SolarLtiLinkGenerator::PARAMETER_LTI_CLIENT_ID => $ltiClientId,
+            SolarLtiLinkGenerator::PARAMETER_LTI_LOCALE => $ltiLocale,
+        ];
+
+        if ($task->getItem()) {
+            $lti['itemRef'] = $task->getItemId();
+        }
+
+        return $factory->generate($task, $lti, $scorerId, $isReadonly);
     }
 
     private function normalizeLinkedTask(Task $task): array
     {
+        $normalizedOutcomeDeclarations = $this->normalizeRichOutcomeDeclarations($task);
+
         return [
             'id' => $task->getId()->asString(),
             'note' => $task->getNote(),
+            'isAppeal' => $task->isAppeal(),
             'highlights' => $task->getHighlights(),
             'outcomeDeclarations' => $this->normalizeCoreOutcomeDeclarations($task),
             'enrollment' => [
                 'userName' => $task->getUserId(),
-            ]
+            ],
+            'type' => $task->getType()->asString(),
+            'totalScore' => $this->normalizeTotalScoreData($normalizedOutcomeDeclarations),
         ];
     }
 
@@ -159,7 +218,7 @@ class TaskNormalizer implements NormalizerInterface
     {
         $taskScore = $task->getScoreByOutcomeDeclaration($outcomeDeclaration);
 
-        return [
+        $normalized =  [
             'taskScoreId' => $taskScore?->getId(),
             'outcomeDeclarationId' => $outcomeDeclaration->getId(),
             'qtiIdentifier' => $outcomeDeclaration->getQtiIdentifier(),
@@ -169,6 +228,12 @@ class TaskNormalizer implements NormalizerInterface
             'maximumValue' => $outcomeDeclaration->getMaximumValue(),
             'value' => $taskScore?->getValue(),
         ];
+
+        if ($outcomeDeclaration->hasScoringScale()) {
+            $normalized['scoringScale'] = $outcomeDeclaration->getScoringScale();
+        }
+
+        return $normalized;
     }
 
     private function normalizeRichOutcomeDeclarations(Task $task): array
@@ -183,15 +248,21 @@ class TaskNormalizer implements NormalizerInterface
 
     private function normalizeOutcomeDeclarations(Task $task, callable $normalizer): array
     {
-        return (new ArrayCollection($task->getItem()->getOutcomeDeclarations()->toArray()))
+        $outcomeDeclarations = $task->getItem() ?
+            $task->getItem()->getOutcomeDeclarations() :
+            $task->getTest()->getOutcomeDeclarations();
+
+        return (new ArrayCollection($outcomeDeclarations->toArray()))
             ->map($normalizer)
             ->toArray();
     }
 
-    private function normalizeTest(Item $item): array
+    private function normalizeTest(Test $test): array
     {
         return [
-            'title' => $item->getTestTitle(),
+            'identifier' => $test->getTestQtiIdentifier(),
+            'title' => $test->getTestTitle(),
+            'taoDeliveryId' => $test->getTaoDeliveryId()
         ];
     }
 

@@ -21,9 +21,10 @@ class CreateTasksCommandTest extends TestCase
         $message = new CreateLtiTasksCommand(
             ($tenantId = 'tenantId'),
             ($sessionId = new SessionTokenId('sessionTokenId')),
-            ($isReview = false),
-            ($itemAttemptIds = [new ItemAttemptId('321')])
+            ($isReview = false)
         );
+
+        $message->setItemAttemptIds(($itemAttemptIds = [new ItemAttemptId('321')]));
 
         self::assertSame($tenantId, $message->getTenantId());
         self::assertSame($sessionId, $message->getSessionId());

@@ -22,9 +22,12 @@ use Monolog\Logger;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Messenger\Exception\HandlerFailedException;
 use Symfony\Component\Messenger\MessageBus;
+use App\Tests\Traits\SqlCountingTrait;
 
 class SessionTokenCreatedEventSubscriberTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use DatabaseTestingTrait;
 
     use LoggerTestingTrait;

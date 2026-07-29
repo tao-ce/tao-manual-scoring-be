@@ -9,19 +9,19 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Action\Task;
 
-use App\Domain\Entity\OutcomeDeclaration;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Repository\TaskRepository;
+use App\Tests\Fixtures\Delivery\DeliveriesFixture;
 use App\Tests\Fixtures\Item\ItemsFixture;
 use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
 use App\Tests\Fixtures\OutcomeDeclaration\OutcomeDeclarationsFixture;
 use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
-use App\Tests\Service\Entity\ScoringViolationCreator;
 use App\Tests\Service\Entity\SerialIdGenerator;
+use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use App\Tests\Traits\ErrorResponseTestingTrait;
@@ -38,10 +38,8 @@ class GetTasksActionTest extends WebTestCase
     use HttpRequestTestingTrait;
 
     private TaskCreator $taskCreator;
-    private DeliveryToScoringProjectLinker $deliveryLinker;
     private TaskRepository $taskRepository;
-    private EnrollmentCreator $enrollmentCreator;
-    private ScoringViolationCreator $scoringViolationCreator;
+    private SessionTokenCreator $sessionTokenCreator;
 
     protected function setUp(): void
     {
@@ -50,10 +48,8 @@ class GetTasksActionTest extends WebTestCase
 
         $this->taskCreator = static::getContainer()->get(TaskCreator::class);
         $this->taskCreator->setIdGenerator(new SerialIdGenerator(2));
-        $this->deliveryLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
         $this->taskRepository = static::getContainer()->get(TaskRepository::class);
-        $this->enrollmentCreator = static::getContainer()->get(EnrollmentCreator::class);
-        $this->scoringViolationCreator = static::getContainer()->get(ScoringViolationCreator::class);
+        $this->sessionTokenCreator = static::getContainer()->get(SessionTokenCreator::class);
 
         $this->addFixture(WorkflowUsersFixture::class);
         $this->addFixture(ScoringProjectsFixture::class);
@@ -160,7 +156,7 @@ class GetTasksActionTest extends WebTestCase
                 ['numTotal' => 9],
             ],
             'filter-by-delivery-id' => [
-                ['deliveryId' => 't1-delivery-1'],
+                ['deliveryId' => DeliveriesFixture::getTaoDeliveryIdFromReference(DeliveriesFixture::T1_DELIVERY_1_REF)],
                 ['01', '02', '03', '04', '05', '06', '07', '08', '09'],
                 ['numTotal' => 9],
             ],
@@ -254,13 +250,15 @@ class GetTasksActionTest extends WebTestCase
     public function testItReturnsBookmarkedTasks(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
+        $sessionToken = $this->createSessionTokenForUser($user);
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
         $tasks = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment)
+            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
+            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
         );
 
         $bookmarkedTasks = array_filter(
@@ -297,14 +295,15 @@ class GetTasksActionTest extends WebTestCase
     public function testItReturnsNonBookmarkedTasks(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $this->deliveryLinker->linkDelivery($itemAttempt->getItem()->getDelivery(), $scoringProject);
+        $sessionToken = $this->createSessionTokenForUser($user);
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
 
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+
         $tasks = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment)
+            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
+            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
         );
 
         $nonBookmarkedTasks = array_filter(
@@ -340,64 +339,8 @@ class GetTasksActionTest extends WebTestCase
     public function testUnauthorizedRequestsAreNotAllowed(): void
     {
         $this->prepareTasks();
-        $response = $this->sendGetTasksRequest();
+        $response = $this->sendGetRequest('/api/v1/tasks', null, null, false);
         $this->assertUnauthorizedError($response);
-    }
-
-    /**
-     * @throws ReflectionException
-     */
-    public function testItReturnsScoringViolation(): void
-    {
-        $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $reporter = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_3_REF);
-        $enrollmentScorer = $this->enrollmentCreator->enrollUser($user1, $scoringProject);
-        $enrollmentReviewer = $this->enrollmentCreator->enrollUser($reporter, $scoringProject, 'criterion', 'reviewer');
-
-        $itemAttempt1 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $this->deliveryLinker->linkDelivery($itemAttempt1->getItem()->getDelivery(), $scoringProject);
-        $scoringTasks = $this->taskCreator->createTasksOfEachStatus(1, $itemAttempt1, $enrollmentScorer);
-        //$this->taskCreator->createTasksOfEachStatus(1, $itemAttempt1, $enrollmentReviewer, 'review');
-
-        $reviewTask = $this->taskCreator->createTask($itemAttempt1, 'review', $enrollmentReviewer);
-
-        // since all scoring tasks related to the same item, getting one of them is enough
-        $submittedScoringTask = current(
-            array_filter(
-                $scoringTasks,
-                static function (Task $task): bool {
-                    return 'submitted' === $task->getStatus();
-                }
-            )
-        );
-
-        $this->scoringViolationCreator->create(
-            $submittedScoringTask->getItem(),
-            $submittedScoringTask->getEnrollment()->getUser(),
-            $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF),
-            'violation note'
-        );
-
-        $response = $this->sendGetTasksRequest(['type' => 'review'], $reporter);
-        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
-
-        $data = json_decode($response->getContent(), true);
-
-        $id = $reviewTask->getId()->asString();
-        self::assertArrayHasKey('_meta', $data);
-        self::assertArrayHasKey('linkedTasks', $data['_meta']);
-        self::assertArrayHasKey($id, $data['_meta']['linkedTasks']);
-        self::assertNotEmpty($data['_meta']['linkedTasks'][$id]);
-        self::assertArrayHasKey('scoringViolation', $data['_meta']['linkedTasks'][$id][0]);
-        self::assertArrayHasKey(
-            'description',
-            $data['_meta']['linkedTasks'][$id][0]['scoringViolation']
-        );
-        self::assertEquals(
-            'violation note',
-            $data['_meta']['linkedTasks'][$id][0]['scoringViolation']['description']
-        );
     }
 
     /**
@@ -435,28 +378,39 @@ class GetTasksActionTest extends WebTestCase
         self::assertEmpty($this->taskRepository->findAll());
 
         $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-        $enrollment1 = $this->enrollmentCreator->enrollUser($user1, $scoringProject);
+        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
+        $sessionToken1 = $this->createSessionTokenForUser($user1);
+        $sessionToken2 = $this->createSessionTokenForUser($user2);
 
         $itemAttempt1 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $this->deliveryLinker->linkDelivery($itemAttempt1->getItem()->getDelivery(), $scoringProject);
-        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1, $enrollment1);
-
         $itemAttempt2 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D2_I3_ITEM_ATTEMPT_1_REF);
-        $this->deliveryLinker->linkDelivery($itemAttempt2->getItem()->getDelivery(), $scoringProject);
-        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt2, $enrollment1, 'review');
 
-        // some trash tasks to ensure they are not included
-        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $enrollment2 = $this->enrollmentCreator->enrollUser($user2, $scoringProject);
-        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1, $enrollment2);
-        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt2, $enrollment2);
-        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1); // unassigned
+        // Tasks for user1
+        $this->taskCreator->setTargetUser($user1);
+        $this->taskCreator->setSessionTokenId($sessionToken1->getId()->asString());
+        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1);
+        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt2, 'review');
+
+        // Trash tasks for user2 to ensure they are not included
+        $this->taskCreator->setTargetUser($user2);
+        $this->taskCreator->setSessionTokenId($sessionToken2->getId()->asString());
+        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1);
+        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt2);
+
+        // Unassigned tasks (no target user, no session token)
+        $this->taskCreator->setTargetUser(null);
+        $this->taskCreator->setSessionTokenId(null);
+        $this->taskCreator->createTasksOfEachStatus(3, $itemAttempt1);
 
         return $user1;
     }
 
-    private function sendGetTasksRequest(array $queryParams = [], User $user = null): Response
+    private function createSessionTokenForUser(User $user, string $tenantId = 'tenant-1'): SessionToken
+    {
+        return $this->sessionTokenCreator->create($user, ['tenantId' => $tenantId]);
+    }
+
+    private function sendGetTasksRequest(array $queryParams = [], ?User $user = null): Response
     {
         $queryString = count($queryParams) ? '?' . http_build_query($queryParams) : '';
 
@@ -484,17 +438,17 @@ class GetTasksActionTest extends WebTestCase
 
         $outcomeDeclarations = array_map(
             static function (OutcomeDeclaration $outcomeDeclaration) use ($task) {
-                $score = $task->getScoreByOutcomeDeclaration($outcomeDeclaration);
+                $taskScore = $task->getScoreByOutcomeDeclaration($outcomeDeclaration);
 
                 return [
-                    'taskScoreId' => null,
-                    'outcomeDeclarationId' => substr($outcomeDeclaration->getQtiIdentifier(), 14), // todo: fix test
+                    'taskScoreId' => $taskScore?->getId(),
+                    'outcomeDeclarationId' => $outcomeDeclaration->getId(),
                     'qtiIdentifier' => $outcomeDeclaration->getQtiIdentifier(),
                     'interpretation' => $outcomeDeclaration->getInterpretation(),
                     'longInterpretation' => $outcomeDeclaration->getLongInterpretation(),
                     'minimumValue' => $outcomeDeclaration->getMinimumValue(),
                     'maximumValue' => $outcomeDeclaration->getMaximumValue(),
-                    'value' => $score?->getValue(),
+                    'value' => $taskScore?->getValue(),
                 ];
             },
             $task->getItemAttempt()->getItem()->getOutcomeDeclarations()->toArray()
@@ -502,7 +456,7 @@ class GetTasksActionTest extends WebTestCase
 
         self::assertSame($task->getNote(), $data['note']);
         self::assertSame($task->isBookmarked(), $data['bookmarked']);
-        self::assertSame($task->getItemId(), $data['itemId']);
+        self::assertSame($task->getItemQtiId(), $data['itemId']);
         self::assertSame($outcomeDeclarations, $data['outcomeDeclarations']);
 
         self::assertSame(

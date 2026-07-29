@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+
+SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+-->
+
+<doctrine-mapping xmlns="http://doctrine-project.org/schemas/orm/doctrine-mapping"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xsi:schemaLocation="http://doctrine-project.org/schemas/orm/doctrine-mapping https://www.doctrine-project.org/schemas/orm/doctrine-mapping.xsd">
+    <entity name="App\Domain\Entity\Test" table="tests">
+        <unique-constraints>
+            <unique-constraint columns="tao_delivery_id,test_qti_identifier,locale" name="test_tao_delivery_id_qti_identifier_locale" />
+        </unique-constraints>
+        <indexes>
+            <index columns="tao_delivery_id"  name="test_tao_delivery_id" />
+            <index columns="tao_delivery_id,tenant_id"  name="test_tao_delivery_id_tenant_id" />
+        </indexes>
+        <id name="id" type="string" length="26">
+            <generator strategy="CUSTOM"/>
+            <custom-id-generator class="App\Generator\DoctrineUlidGenerator"/>
+        </id>
+        <field name="locale" length="25" nullable="true"/>
+        <field name="taoDeliveryId" length="255" nullable="true"/>
+        <field name="testTitle" length="255" nullable="true"/>
+        <field name="tenantId" length="255" nullable="true"/>
+        <field name="testQtiIdentifier" length="255" nullable="true"/>
+        <field name="receivedAt" type="datetime" nullable="true"/>
+        <one-to-many field="testAttempts" target-entity="App\Domain\Entity\TestAttempt" mapped-by="test">
+            <cascade>
+                <cascade-all/>
+            </cascade>
+        </one-to-many>
+        <field name="outcomeDeclarations" type="outcome_declarations_collection" nullable="true">
+            <options>
+                <option name="default">[]</option>
+            </options>
+        </field>
+    </entity>
+</doctrine-mapping>

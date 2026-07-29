@@ -30,8 +30,17 @@ readonly class DeliveryExecutionScoringUpdater
         ?string $note,
         bool $suspicious,
         ?string $suspiciousNote,
-
+        bool $notEnoughBasisForAssessment,
+        ?string $notEnoughBasisForAssessmentNote,
     ): void {
+
+        if(is_string($suspiciousNote) && trim($suspiciousNote) === '') {
+            $suspiciousNote = null;
+        }
+
+        if(is_string($notEnoughBasisForAssessmentNote) && trim($notEnoughBasisForAssessmentNote) === '') {
+            $notEnoughBasisForAssessmentNote = null;
+        }
 
         try {
             $this->deliveryExecutionScoringRepository->beginTransaction();
@@ -39,7 +48,9 @@ readonly class DeliveryExecutionScoringUpdater
             $deliveryExecutionScoring
                 ->setNote($note)
                 ->setSuspicious($suspicious)
-                ->setSuspiciousNote($suspiciousNote);
+                ->setSuspiciousNote($suspiciousNote)
+                ->setNotEnoughBasisForAssessment($notEnoughBasisForAssessment)
+                ->setNotEnoughBasisForAssessmentNote($notEnoughBasisForAssessmentNote);
 
             $this->deliveryExecutionScoringRepository->flush();
             $this->deliveryExecutionScoringRepository->commit();

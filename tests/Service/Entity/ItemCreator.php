@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Entity;
 
-use App\Domain\Entity\Delivery;
 use App\Domain\Entity\Item;
+use App\Model\Delivery;
 
 class ItemCreator extends AbstractEntityCreator
 {
@@ -19,7 +19,16 @@ class ItemCreator extends AbstractEntityCreator
 
     public function createItem(Delivery $delivery, ?string $category = null): Item
     {
-        $item = new Item(self::QTI_IDENTIFIER, self::ITEM_TITLE, $delivery);
+        $item = new Item(
+            self::QTI_IDENTIFIER,
+            self::ITEM_TITLE,
+            $delivery->getTaoDeliveryId(),
+            $delivery->getTestTitle(),
+            $delivery->getTestQtiIdentifier(),
+            $delivery->getReceivedAt(),
+            $delivery->getTenantId(),
+            null
+        );
 
         if ($category) {
             $item->setCategory($category);

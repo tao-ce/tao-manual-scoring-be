@@ -11,7 +11,10 @@ namespace App\Tests\Unit\Serializer\Normalizer;
 
 use App\Domain\Collection\ItemCollection;
 use App\Domain\Collection\TaskCollection;
+use App\Domain\Collection\TestCollection;
+use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Item;
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Domain\ValueObject\Id\ItemId;
@@ -24,6 +27,7 @@ use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
 use App\Model\TaskScore\TaskScore;
 use App\Model\TaskScore\TaskScoreCollection;
 use App\Paginator\SingleTaskPaginator;
+use App\Repository\SessionTokenRepository;
 use App\Serializer\Normalizer\SingleTaskPaginatorNormalizer;
 use App\Serializer\Normalizer\TaskNormalizer;
 use PHPUnit\Framework\TestCase;
@@ -41,6 +45,7 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
 
     private LtiLinkGeneratorRegistry $ltiLinkGeneratorMock;
     private Security $securityMock;
+    private SessionTokenRepository $sessionTokenRepositoryMock;
 
     private SingleTaskPaginatorNormalizer $subject;
 
@@ -48,12 +53,15 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
     {
         $this->ltiLinkGeneratorMock = $this->createMock(LtiLinkGeneratorRegistry::class);
         $this->securityMock = $this->createMock(Security::class);
+        $this->sessionTokenRepositoryMock = $this->createMock(SessionTokenRepository::class);
 
         $this->subject = new SingleTaskPaginatorNormalizer(
             new TaskNormalizer(
                 $this->securityMock,
-                $this->ltiLinkGeneratorMock
-            )
+                $this->ltiLinkGeneratorMock,
+                $this->sessionTokenRepositoryMock
+            ),
+            $this->sessionTokenRepositoryMock
         );
     }
 
@@ -99,6 +107,8 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
             $itemMock
         ]);
 
+        $orderedTests = new TestCollection([]);
+
         $currentTaskMock = $this->getTaskMock(self::CURRENT_TASK_ID, 'unscored');
         $previousTaskMock = $this->getTaskMock(self::PREVIOUS_TASK_ID, 'unscored');
         $nextTaskMock = $this->getTaskMock(self::NEXT_TASK_ID, 'unscored');
@@ -111,12 +121,15 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
             $nextTaskMock,
             self::NUMBER_OF_TASKS,
             self::NUMBER_OF_SCORED_TASKS,
+            0,
             $orderedItems,
+            $orderedTests,
+            null,
             null
         );
 
         $generator = $this->createMock(LtiLinkGeneratorInterface::class);
-        $generator->method('generate')->willReturn(new LtiLink('ltiLink', ['foo' => 'bar']));
+        $generator->method('generate')->willReturn(new LtiLink('ltiLink', ['foo' => 'bar'], 'scorer', false));
 
         $this->ltiLinkGeneratorMock
             ->expects(self::any())
@@ -133,6 +146,9 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                     'nextTaskDeliveryId' => '',
                     'nrOfTasks' => self::NUMBER_OF_TASKS,
                     'totalScored' => self::NUMBER_OF_SCORED_TASKS,
+                    'totalSubmitted' => 0,
+                    'isAdministrative' => false,
+                    'interrupted' => false,
                     'orderedItems' => [
                         [
                             'id' => 'ITEM-ID',
@@ -144,6 +160,7 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                         [
                             'id' => '999',
                             'note' => 'note',
+                            'isAppeal' => false,
                             'highlights' => [1, 2, 3],
                             'outcomeDeclarations' => [
                                 [
@@ -168,13 +185,22 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                             'enrollment' => [
                                 'userName' => '',
                             ],
+                            'type' => '',
+                            'totalScore' => [
+                                'value' => 6,
+                                'maximumValue' => 0,
+                            ],
                         ],
                     ],
+                    'linkedTasksDeliveryExecutionScoring' => [],
                     'deliveryExecutionScoring' => [
                         'id' => null,
+                        'userId' => null,
                         'note' => null,
                         'suspicious' => null,
                         'suspiciousNote' => null,
+                        'notEnoughBasisForAssessment' => null,
+                        'notEnoughBasisForAssessmentNote' => null,
                         'deliveryExecutionId' => ''
                     ]
                 ],
@@ -182,6 +208,7 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                     'id' => self::CURRENT_TASK_ID,
                     'status' => 'unscored',
                     'note' => 'note',
+                    'isAppeal' => false,
                     'bookmarked' => false,
                     'highlights' => [1, 2, 3],
                     'outcomeDeclarations' => [
@@ -216,8 +243,8 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                             'value' => 3,
                         ],
                     ],
-                    'test' => [
-                        'title' => '',
+                    'delivery' => [
+                        'testTitle' => '',
                     ],
                     'item' => [
                         'qtiIdentifier' => 'itemQtiIdentifier',
@@ -232,10 +259,208 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
         );
     }
 
+    public function testNormalizeWithLinkedTasksDeliveryExecutionScoring()
+    {
+        $currentTaskMock = $this->getTaskMock(self::CURRENT_TASK_ID, 'unscored');
+        $previousTaskMock = $this->getTaskMock(self::PREVIOUS_TASK_ID, 'unscored');
+        $linkedTask = $this->getTaskMock('999', 'scored');
+        $linkedTasks = new TaskCollection([
+            $linkedTask,
+        ]);
+        $nextTaskMock = $this->getTaskMock(self::NEXT_TASK_ID, 'unscored');
+        $itemIdMock = $this->createMock(ItemId::class);
+        $itemIdMock->method('asString')->willReturn('ITEM-ID');
+
+        $itemMock = $this->createMock(Item::class);
+        $itemMock
+            ->method('getId')
+            ->willReturn($itemIdMock);
+        $itemMock
+            ->method('getQtiIdentifier')
+            ->willReturn('ITEM-QTI-IDENTIFIER');
+        $orderedItems = new ItemCollection([
+            $itemMock
+        ]);
+
+        $sessionTokenMock = $this->createMock(SessionToken::class);
+        $sessionTokenMock
+            ->method('isAdministrative')
+            ->willReturn(true);
+
+        $this->sessionTokenRepositoryMock
+            ->method('findById')
+            ->willReturn($sessionTokenMock);
+
+        $orderedTests = new TestCollection([]);
+
+        $deliveryExecutionScoringMock = $this->createMock(DeliveryExecutionScoring::class);
+        $linkedTasksDeliveryExecutionScoring = [$deliveryExecutionScoringMock];
+
+        $paginator = new SingleTaskPaginator(
+            $currentTaskMock,
+            $linkedTasks,
+            self::POSITION,
+            $previousTaskMock,
+            $nextTaskMock,
+            self::NUMBER_OF_TASKS,
+            self::NUMBER_OF_SCORED_TASKS,
+            0,
+            $orderedItems,
+            $orderedTests,
+            null,
+            $linkedTasksDeliveryExecutionScoring
+        );
+
+        $this->assertEquals(
+            $linkedTasksDeliveryExecutionScoring,
+            $paginator->getLinkedTasksDeliveryExecutionScoring()
+        );
+
+        $normalizer = new SingleTaskPaginatorNormalizer(
+            new TaskNormalizer(
+                $this->securityMock,
+                $this->ltiLinkGeneratorMock,
+                $this->sessionTokenRepositoryMock
+            ),
+            $this->sessionTokenRepositoryMock
+        );
+
+        $normalizedData = [
+            '_meta' => [
+                'position' => 2,
+                'prevTaskId' => '1',
+                'prevTaskDeliveryId' => '',
+                'nextTaskId' => '3',
+                'nextTaskDeliveryId' => '',
+                'nrOfTasks' => 10,
+                'totalScored' => 5,
+                'totalSubmitted' => 0,
+                'isAdministrative' => true,
+                'interrupted' => false,
+                'orderedItems' => [
+                    [
+                        'id' => 'ITEM-ID',
+                        'qtiIdentifier' => 'ITEM-QTI-IDENTIFIER',
+                        'deliveryId' => 'ITEM-ID'
+                    ]
+                ],
+                'linkedTasks' => [
+                    [
+                        'id' => '999',
+                        'note' => 'note',
+                        'isAppeal' => false,
+                        'highlights' => [1, 2, 3],
+                        'outcomeDeclarations' => [
+                            [
+                                'taskScoreId' => '',
+                                'outcomeDeclarationId' => '',
+                                'qtiIdentifier' => 'OUTCOME_DECLARATION_1',
+                                'value' => 1,
+                            ],
+                            [
+                                'taskScoreId' => '',
+                                'outcomeDeclarationId' => '',
+                                'qtiIdentifier' => 'OUTCOME_DECLARATION_2',
+                                'value' => 2,
+                            ],
+                            [
+                                'taskScoreId' => '',
+                                'outcomeDeclarationId' => '',
+                                'qtiIdentifier' => 'OUTCOME_DECLARATION_3',
+                                'value' => 3,
+                            ]
+                        ],
+                        'enrollment' => [
+                            'userName' => '',
+                        ],
+                        'type' => '',
+                        'totalScore' => [
+                            'value' => 6,
+                            'maximumValue' => 0,
+                        ],
+                    ]
+                ],
+                'linkedTasksDeliveryExecutionScoring' => [
+                    [
+                        'id' => '',
+                        'userId' => '',
+                        'note' => null,
+                        'suspicious' => false,
+                        'suspiciousNote' => null,
+                        'notEnoughBasisForAssessment' => false,
+                        'notEnoughBasisForAssessmentNote' => null,
+                        'deliveryExecutionId' => ''
+                    ]
+                ],
+                'deliveryExecutionScoring' => [
+                    'id' => null,
+                    'userId' => null,
+                    'note' => null,
+                    'suspicious' => null,
+                    'suspiciousNote' => null,
+                    'notEnoughBasisForAssessment' => null,
+                    'notEnoughBasisForAssessmentNote' => null,
+                    'deliveryExecutionId' => ''
+                ]
+            ],
+            'data' => [
+                'id' => '2',
+                'status' => 'unscored',
+                'note' => 'note',
+                'isAppeal' => false,
+                'bookmarked' => false,
+                'highlights' => [1, 2, 3],
+                'outcomeDeclarations' => [
+                    [
+                        'taskScoreId' => '',
+                        'outcomeDeclarationId' => '',
+                        'qtiIdentifier' => 'OUTCOME_DECLARATION_1',
+                        'value' => 1,
+                        'interpretation' => null,
+                        'longInterpretation' => null,
+                        'minimumValue' => 0,
+                        'maximumValue' => 0,
+                    ],
+                    [
+                        'taskScoreId' => '',
+                        'outcomeDeclarationId' => '',
+                        'qtiIdentifier' => 'OUTCOME_DECLARATION_2',
+                        'value' => 2,
+                        'interpretation' => null,
+                        'longInterpretation' => null,
+                        'minimumValue' => 0,
+                        'maximumValue' => 0,
+                    ],
+                    [
+                        'taskScoreId' => '',
+                        'outcomeDeclarationId' => '',
+                        'qtiIdentifier' => 'OUTCOME_DECLARATION_3',
+                        'value' => 3,
+                        'interpretation' => null,
+                        'longInterpretation' => null,
+                        'minimumValue' => 0,
+                        'maximumValue' => 0,
+                    ]
+                ],
+                'delivery' => [
+                    'testTitle' => ''
+                ],
+                'item' => [
+                    'qtiIdentifier' => 'itemQtiIdentifier',
+                    'title' => 'itemTitle',
+                    'taoDeliveryId' => 'taoDeliveryId',
+                ]
+           ]
+        ];
+
+        $this->assertEquals(
+            $normalizedData,
+            $normalizer->normalize($paginator)
+        );
+    }
+
     private function getTaskMock(string $id, string $status): Task
     {
-        $userMock = $this->createMock(User::class);
-
         $taskScore = $this->createMock(TaskScore::class);
         $taskScore
             ->method('getValue')
@@ -275,6 +500,9 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
             ->method('getItem')
             ->willReturn($itemMock);
         $task
+            ->method('getItemId')
+            ->willReturn('');
+        $task
             ->method('getStatus')
             ->willReturn($status);
         $task
@@ -297,6 +525,9 @@ class SingleTaskPaginatorNormalizerTest extends TestCase
                 [$outcomeDeclaration2Mock, $taskScore2Mock],
                 [$outcomeDeclaration3Mock, $taskScore3Mock],
             ]);
+        $task
+            ->method('getSessionTokenId')
+            ->willReturn('TASK123');
 
 
         return $task;

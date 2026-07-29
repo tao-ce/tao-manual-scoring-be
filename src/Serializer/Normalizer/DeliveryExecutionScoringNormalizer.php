@@ -18,7 +18,7 @@ class DeliveryExecutionScoringNormalizer implements NormalizerInterface
     /** @param DeliveryExecutionScoring $deliveryExecutionScoring */
     public function normalize(
         $deliveryExecutionScoring,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
 
@@ -33,11 +33,13 @@ class DeliveryExecutionScoringNormalizer implements NormalizerInterface
             'note' => $deliveryExecutionScoring->getNote(),
             'suspicious' => $deliveryExecutionScoring->isSuspicious(),
             'suspiciousNote' => $deliveryExecutionScoring->getSuspiciousNote(),
+            'notEnoughBasisForAssessment' => $deliveryExecutionScoring->hasNotEnoughBasisForAssessment(),
+            'notEnoughBasisForAssessmentNote' => $deliveryExecutionScoring->getNotEnoughBasisForAssessmentNote(),
             'deliveryExecutionId' => $deliveryExecutionScoring->getTaoDeliveryExecutionId(),
         ];
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof DeliveryExecutionScoring;
     }

@@ -16,9 +16,12 @@ use App\Tests\Traits\DatabaseTestingTrait;
 use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Parser;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Tests\Traits\SqlCountingTrait;
 
 final class SelectedTaskTreeWalkerTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use DatabaseTestingTrait;
 
     private TaskCreator $taskCreator;

@@ -12,7 +12,7 @@ namespace App\Tests\Unit\Repository\Query\Parameter;
 use App\Repository\Query\Parameter\BooleanParameter;
 use InvalidArgumentException;
 
-final class BooleanParameterTest extends AbstractParameterTest
+final class BooleanParameterTest extends AbstractParameter
 {
     protected function getClassName(): string
     {

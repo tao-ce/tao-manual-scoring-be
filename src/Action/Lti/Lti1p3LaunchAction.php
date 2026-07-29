@@ -42,10 +42,10 @@ readonly class Lti1p3LaunchAction
 
             $msAppUrl = (string) $this->parameterBag->get('app.host');
 
-            $path = parse_url($msAppUrl, PHP_URL_PATH);
-            $cookieDomain = !empty($path) && $path !== '/'
-                ? parse_url($msAppUrl, PHP_URL_HOST)
-                : substr($msAppUrl, strpos($msAppUrl, '.') + 1);
+            // Unified cookie domain resolution for nextgen, tao-ce, and any other domain:
+            // simply use the host part as the cookie domain.
+            $host = parse_url($msAppUrl, PHP_URL_HOST) ?? '';
+            $cookieDomain = $host ?: null;
 
             return $this->responseHelper->withAuthorizationDetailsMarker(
                 $response,

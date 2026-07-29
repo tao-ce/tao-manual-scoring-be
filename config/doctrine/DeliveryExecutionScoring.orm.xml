@@ -25,6 +25,17 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
                 <option name="default">false</option>
             </options>
         </field>
+        <field name="notEnoughBasisForAssessment" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
         <field name="suspiciousNote" length="500" nullable="true"/>
+        <field name="notEnoughBasisForAssessmentNote" length="500" nullable="true"/>
+        <field name="appeal" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
     </entity>
 </doctrine-mapping>

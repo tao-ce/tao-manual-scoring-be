@@ -47,7 +47,12 @@ class TaskCacheInvalidationSubscriber implements EventSubscriber
         foreach ($scheduledEntityChanges as $entities) {
             foreach ($entities as $entity) {
                 if ($entity instanceof Task) {
-                    $this->clearTaskListResultCacheForUser($entityManager, $entity->getUserId());
+                    $userId = $entity->getUserId();
+
+                    $this->clearTaskListResultCacheForUser(
+                        $entityManager,
+                        '' !== $userId ? $userId : null
+                    );
                 }
 
             }
@@ -56,7 +61,7 @@ class TaskCacheInvalidationSubscriber implements EventSubscriber
 
     private function clearTaskListResultCacheForUser(
         EntityManagerInterface $entityManager,
-        string $userId = null
+        ?string $userId = null
     ): void {
         $resultCacheImplementation = $entityManager
             ->getConfiguration()

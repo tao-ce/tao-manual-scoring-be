@@ -34,13 +34,14 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             'delivery_execution_id',
             null,
             false,
+            null,
+            false,
             null
         );
 
         $this->subject = new DeliveryExecutionScoringUpdater(
             $this->deliveryExecutionScoringRepositoryMock,
             $this->loggerMock
-
         );
     }
 
@@ -55,6 +56,8 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             null,
             true,
+            null,
+            true,
             null
         );
 
@@ -64,6 +67,8 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             null,
             false,
+            null,
+            true,
             null
         );
 
@@ -80,7 +85,9 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             null,
             false,
-            'suspicious_note'
+            'suspicious_note',
+            true,
+            null
         );
         $this->assertSame('suspicious_note', $this->deliveryExecutionScoring->getSuspiciousNote());
 
@@ -88,6 +95,8 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             null,
             false,
+            null,
+            true,
             null
         );
         $this->assertSame(null, $this->deliveryExecutionScoring->getSuspiciousNote());
@@ -103,6 +112,8 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             'regular_note',
             false,
+            null,
+            true,
             null
         );
         $this->assertSame('regular_note', $this->deliveryExecutionScoring->getNote());
@@ -111,8 +122,68 @@ class DeliveryExecutionScoringUpdaterTest extends TestCase
             $this->deliveryExecutionScoring,
             null,
             false,
+            null,
+            true,
             null
         );
         $this->assertSame(null, $this->deliveryExecutionScoring->getNote());
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testItCanUpdateNotEnoughBasisForAssessment(): void
+    {
+        $this->assertNull($this->deliveryExecutionScoring->getNote());
+        $this->subject->updateDeliveryExecutionScoringWithValues(
+            $this->deliveryExecutionScoring,
+            'regular_note',
+            false,
+            null,
+            true,
+            null
+        );
+
+        $this->assertTrue($this->deliveryExecutionScoring->hasNotEnoughBasisForAssessment());
+
+        $this->subject->updateDeliveryExecutionScoringWithValues(
+            $this->deliveryExecutionScoring,
+            null,
+            false,
+            null,
+            false,
+            null
+        );
+
+        $this->assertFalse($this->deliveryExecutionScoring->hasNotEnoughBasisForAssessment());
+    }
+
+    /**
+     * @throws Exception
+     */
+    public function testItCanUpdateNotEnoughBasisForAssessmentNote(): void
+    {
+        $this->assertNull($this->deliveryExecutionScoring->getNote());
+        $this->subject->updateDeliveryExecutionScoringWithValues(
+            $this->deliveryExecutionScoring,
+            null,
+            false,
+            null,
+            true,
+            'regular_note'
+        );
+
+        $this->assertNotEmpty($this->deliveryExecutionScoring->getNotEnoughBasisForAssessmentNote());
+
+        $this->subject->updateDeliveryExecutionScoringWithValues(
+            $this->deliveryExecutionScoring,
+            null,
+            false,
+            null,
+            false,
+            null
+        );
+
+        $this->assertNull($this->deliveryExecutionScoring->getNotEnoughBasisForAssessmentNote());
     }
 }

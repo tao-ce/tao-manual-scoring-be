@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2021-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2021-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -9,11 +9,11 @@ declare(strict_types=1);
 
 namespace App\MessageHandler\Event;
 
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
 use App\Domain\Exception\SessionTokenNotFoundException;
 use App\Domain\Exception\TaskNotFoundException;
 use App\Domain\Message\Event\LtiTasksCreatedEvent;
-use App\Domain\ValueObject\Id\SessionTokenId;
 use App\Repository\SessionTokenRepository;
 use App\Repository\TaskRepository;
 use Doctrine\ORM\ORMException;
@@ -42,12 +42,12 @@ final readonly class LtiTasksCreatedEventHandler implements MessageHandlerInterf
         }
 
         try {
-            $task = $this->getFirstTask($event->getSessionTokenId());
-
+            $task = $this->getFirstTask($sessionToken);
+            $internalId = $task->getItemAttempt() ? $task->getItem()->getId()->asString() : $task->getTest()->getId()->asString();
             $sessionToken->appendData([
                 'taskId' => $task->getId()->asString(),
                 //TODO: refactor key name together with frontend to be internalItemId instead of internalDeliveryId
-                'internalDeliveryId' => $task->getItem()->getId()->asString(),
+                'internalDeliveryId' => $internalId,
             ]);
 
             $this->sessionTokenRepository->persist($sessionToken);
@@ -65,8 +65,21 @@ final readonly class LtiTasksCreatedEventHandler implements MessageHandlerInterf
         }
     }
 
-    private function getFirstTask(SessionTokenId $sessionTokenId): Task
+    private function getFirstTask(SessionToken $sessionToken): Task
     {
-        return $this->taskRepository->findFirstUnscoredTaskForSessionId($sessionTokenId);
+        if ($sessionToken->isScoringModeItem()) {
+            return $this->taskRepository->findFirstUnscoredItemTaskForSessionId($sessionToken->getId());
+        }
+
+        if ($sessionToken->isScoringModeTest()) {
+            return $this->taskRepository->findFirstUnscoredTestTaskForSessionId($sessionToken->getId());
+        }
+
+        //This means its scoringMode: all
+        try {
+            return $this->taskRepository->findFirstUnscoredItemTaskForSessionId($sessionToken->getId());
+        } catch (TaskNotFoundException $exception) {
+            return $this->taskRepository->findFirstUnscoredTestTaskForSessionId($sessionToken->getId());
+        }
     }
 }

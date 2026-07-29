@@ -9,6 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Traits;
 
+use App\Tests\Fixtures\Fixture;
+use App\Tests\Redis\RedisCallCollector;
+use App\Tests\Sql\SqlQueryCollector;
 use Doctrine\Common\DataFixtures\Executor\ORMExecutor;
 use Doctrine\Common\DataFixtures\FixtureInterface;
 use Doctrine\Common\DataFixtures\Purger\ORMPurger;
@@ -33,22 +36,31 @@ trait DatabaseTestingTrait
      */
     protected function setUpDatabase(KernelInterface $kernel): void
     {
-        $container = $kernel->getContainer();
+        SqlQueryCollector::pause();
+        RedisCallCollector::pause();
+        try {
+            $container = $kernel->getContainer();
 
-        $this->entityManager = $container->get('doctrine')->getManager();
+            Fixture::clearLocalReferences();
 
-        // instantiate fixture handlers
-        $this->fixtureLoader = new ContainerAwareLoader($container);
-        $this->fixtureExecutor = new ORMExecutor($this->entityManager, new ORMPurger($this->entityManager));
+            $this->entityManager = $container->get('doctrine')->getManager();
 
-        // collect all available entity metadata
-        $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
+            // instantiate fixture handlers
+            $this->fixtureLoader = new ContainerAwareLoader($container);
+            $this->fixtureExecutor = new ORMExecutor($this->entityManager, new ORMPurger($this->entityManager));
 
-        // drop database and recreate tables for all entities
-        $schemaTool = new SchemaTool($this->entityManager);
-        $schemaTool->dropDatabase();
+            // collect all available entity metadata
+            $metadata = $this->entityManager->getMetadataFactory()->getAllMetadata();
 
-        $schemaTool->updateSchema($metadata);
+            // drop database and recreate tables for all entities
+            $schemaTool = new SchemaTool($this->entityManager);
+            $schemaTool->dropDatabase();
+
+            $schemaTool->updateSchema($metadata);
+        } finally {
+            SqlQueryCollector::resume();
+            RedisCallCollector::resume();
+        }
     }
 
     /**
@@ -79,8 +91,13 @@ trait DatabaseTestingTrait
         $this->fixtureExecutor->execute($fixtures);
     }
 
-    protected function getFixtureByReference(string $refName)
+    protected function getFixtureByReference(string $refName, string $className)
     {
-        return $this->fixtureExecutor->getReferenceRepository()->getReference($refName);
+        $localReference = Fixture::getLocalReference($refName);
+        if ($localReference !== null) {
+            return $localReference;
+        }
+
+        return $this->fixtureExecutor->getReferenceRepository()->getReference($refName, $className);
     }
 }

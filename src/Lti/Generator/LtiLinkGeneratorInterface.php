@@ -14,7 +14,7 @@ use App\Lti\Model\LtiLink;
 
 interface LtiLinkGeneratorInterface
 {
-    public function generate(Task $task, array $parameters): LtiLink;
+    public function generate(Task $task, array $parameters, string $scorerId, bool $isReadOnly = false): LtiLink;
 
     public function isSatisfiedBy(string $tenantType): bool;
 }

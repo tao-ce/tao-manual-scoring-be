@@ -13,8 +13,10 @@ use App\Domain\Entity\Task;
 
 class SortByDeliveryId implements SortByInterface
 {
-    public static function getSortByValue(Task $task, array $deliveryIdsFlipped = null)
+    public static function getSortByValue(Task $task, ?array $deliveryIdsFlipped = null)
     {
-        return $deliveryIdsFlipped[$task->getItem()->getTaoDeliveryId()] ?? 0;
+        $attempt = $task->getItem() ?? $task->getTest();
+
+        return $deliveryIdsFlipped[$attempt->getTaoDeliveryId()] ?? 0;
     }
 }

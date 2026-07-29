@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -31,26 +31,32 @@ class TasksPaginatorFactory
      * @throws NonUniqueResultException
      * @throws NoResultException
      */
-    public function create(TaskListQueryCriteria $queryCriteria): TasksPaginator
+    public function create(
+        TaskListQueryCriteria $queryCriteria,
+        bool $isAppeal,
+        ?array $scorersToReview = null
+    ): TasksPaginator
     {
-        $tasks = $this->taskRepository->findByCriteria($queryCriteria);
+        $tasks = $this->taskRepository->findByCriteria($queryCriteria, $isAppeal);
 
         return new TasksPaginator(
             $queryCriteria,
             $this->taskRepository->countByCriteria($queryCriteria),
             $tasks,
-            $this->getLinkedTasks($tasks)
+            $this->getLinkedTasks($tasks, $scorersToReview)
         );
     }
 
     /** @return TaskCollection[] */
-    private function getLinkedTasks(TaskCollection $tasks): array
+    private function getLinkedTasks(TaskCollection $tasks, ?array $scorersToReview): array
     {
         return (new ArrayCollection($tasks->getReviewTasks()->toArray()))
             ->map(
-                function (Task $task): ?TaskCollection {
-                    $linkedTasks = $this->taskRepository->findLinkedTasks($task);
-
+                function (Task $task) use ($scorersToReview): ?TaskCollection {
+                    $linkedTasks = $this->taskRepository->findLinkedTasks(
+                        $task,
+                        $scorersToReview
+                    );
                     if ($linkedTasks->isEmpty()) {
                         return null;
                     }

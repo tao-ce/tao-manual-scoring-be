@@ -23,7 +23,7 @@ class ApiAccessTokenRequestFilterTest extends TestCase
 
     public function testCorrectEndpoint(): void
     {
-        self::assertTrue($this->filter->isSatisfiedBy('/api/v1/auth/token/create'));
+        self::assertTrue($this->filter->isSatisfiedBy('/api/v1/auth/token/exchange'));
     }
 
     public function testIncorrectEndpoint(): void
@@ -33,9 +33,9 @@ class ApiAccessTokenRequestFilterTest extends TestCase
 
     public function testReplacePassword(): void
     {
-        $content = $this->filter->processRequest('{"tenantId":"construct-1","username":"spm_1","password":"qazqaz"}');
+        $content = $this->filter->processRequest('{"tenantId":"construct-1","username":"spm_1","password":"qazqaz","sessionToken":"token"}');
 
-        self::assertSame('{"tenantId":"construct-1","username":"spm_1","password":"~hidden~"}', $content);
+        self::assertSame('{"tenantId":"construct-1","username":"spm_1","password":"~hidden~","sessionToken":"~hidden~"}', $content);
     }
 
     public function testReplaceTokens(): void

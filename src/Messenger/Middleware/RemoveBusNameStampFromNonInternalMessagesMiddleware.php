@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2022-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2022-2026 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -14,6 +14,8 @@ use Symfony\Component\Messenger\Envelope;
 use Symfony\Component\Messenger\Middleware\MiddlewareInterface;
 use Symfony\Component\Messenger\Middleware\StackInterface;
 use Symfony\Component\Messenger\Stamp\BusNameStamp;
+use App\Messenger\Message\DataPolicy\RemovalConfirmationMessage;
+use App\Messenger\Message\DataPolicy\FullRemovalConfirmationMessage;
 
 /**
  * If we are publishing a message to another Symfony application, its worker will try to look up the bus based
@@ -26,12 +28,17 @@ class RemoveBusNameStampFromNonInternalMessagesMiddleware implements MiddlewareI
 {
     private const NON_INTERNAL_MESSAGE_TYPES = [
         SendScoresCommand::class,
+        RemovalConfirmationMessage::class,
+        FullRemovalConfirmationMessage::class,
     ];
 
     public function handle(Envelope $envelope, StackInterface $stack): Envelope
     {
-        if (in_array(get_class($envelope->getMessage()), self::NON_INTERNAL_MESSAGE_TYPES)) {
-            $envelope = $envelope->withoutStampsOfType(BusNameStamp::class);
+        foreach (self::NON_INTERNAL_MESSAGE_TYPES as $messageType) {
+            if ($envelope->getMessage() instanceof $messageType) {
+                $envelope = $envelope->withoutStampsOfType(BusNameStamp::class);
+                break;
+            }
         }
 
         return $stack->next()->handle($envelope, $stack);

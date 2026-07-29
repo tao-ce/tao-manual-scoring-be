@@ -13,51 +13,78 @@ use App\Domain\Collection\TaskCollection;
 use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Item;
 use App\Domain\Entity\Task;
+use App\Domain\Entity\Test;
+use App\Domain\Exception\SessionTokenNotFoundException;
+use App\Domain\ValueObject\Id\SessionTokenId;
 use App\Paginator\SingleTaskPaginator;
+use App\Repository\SessionTokenRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Symfony\Component\Serializer\Normalizer\NormalizerInterface;
 
 class SingleTaskPaginatorNormalizer implements NormalizerInterface
 {
     private TaskNormalizer $taskNormalizer;
+    private SessionTokenRepository $sessionTokenRepository;
 
-    public function __construct(TaskNormalizer $taskNormalizer)
+    public function __construct(TaskNormalizer $taskNormalizer, SessionTokenRepository $sessionTokenRepository)
     {
         $this->taskNormalizer = $taskNormalizer;
+        $this->sessionTokenRepository = $sessionTokenRepository;
     }
 
     /** @param SingleTaskPaginator $singleTaskPaginator */
     public function normalize(
         $singleTaskPaginator,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
         $task = $singleTaskPaginator->getCurrentTask();
 
+        [$isAdministrative, $interrupted] = $this->getSessionTokenFlags($task);
         $previousTask = $singleTaskPaginator->getPreviousTask();
         $nextTask = $singleTaskPaginator->getNextTask();
 
-        $normalizedData = [
-            '_meta' => [
-                'position' => $singleTaskPaginator->getPosition(),
-                'prevTaskId' => $previousTask?->getId()->asString(),
-                'prevTaskDeliveryId' => $previousTask?->getItem()->getId()->asString(),
-                'nextTaskId' => $nextTask?->getId()->asString(),
-                'nextTaskDeliveryId' => $nextTask?->getItem()->getId()->asString(),
-                'nrOfTasks' => $singleTaskPaginator->getNumberOfTasks(),
-                'totalScored' => $singleTaskPaginator->getNumberOfScoredTasks(),
-                'orderedItems' => array_map(
-                    [$this, 'normalizeItem'],
-                    $singleTaskPaginator->getOrderedItems()->getValues()
-                ),
+        $meta = [
+            'position' => $singleTaskPaginator->getPosition(),
+            'prevTaskId' => $previousTask?->getId()->asString(),
+            'prevTaskDeliveryId' => $previousTask?->getItemId() ?? $previousTask?->getTestId(),
+            'nextTaskId' => $nextTask?->getId()->asString(),
+            'nextTaskDeliveryId' => $nextTask?->getItemId() ?? $nextTask?->getTestId(),
+            'nrOfTasks' => $singleTaskPaginator->getNumberOfTasks(),
+            'totalScored' => $singleTaskPaginator->getNumberOfScoredTasks(),
+            'totalSubmitted' => $singleTaskPaginator->getNumberOfSubmittedTasks(),
+            'isAdministrative' => $isAdministrative,
+            'interrupted' => $interrupted,
+        ];
 
-            ],
+        if (!$singleTaskPaginator->getOrderedItems()->isEmpty()) {
+            $meta['orderedItems'] = array_map(
+                [$this, 'normalizeItem'],
+                $singleTaskPaginator->getOrderedItems()->getValues()
+            );
+        }
+
+        if (!$singleTaskPaginator->getOrderedTests()->isEmpty()) {
+            $meta['orderedTests'] = array_map(
+                [$this, 'normalizeTest'],
+                $singleTaskPaginator->getOrderedTests()->getValues()
+            );
+        }
+
+        $normalizedData = [
+            '_meta' => $meta,
             'data' => $this->normalizeSingleTask($task, $context),
         ];
 
         $linkedTasks = $singleTaskPaginator->getLinkedTasks();
         if ($linkedTasks && !$linkedTasks->isEmpty()) {
             $normalizedData['_meta']['linkedTasks'] = $this->normalizeLinkedTasks($linkedTasks, $context);
+            $linkedTasksDeliveryExecutionScoring = $singleTaskPaginator->getLinkedTasksDeliveryExecutionScoring() ?? [];
+            $normalizedData['_meta']['linkedTasksDeliveryExecutionScoring'] = [];
+            foreach ($linkedTasksDeliveryExecutionScoring as $linkedTaskDeliveryExecutionScoring) {
+                $normalizedData['_meta']['linkedTasksDeliveryExecutionScoring'][] =
+                    $this->normalizeDeliveryExecutionScoring($linkedTaskDeliveryExecutionScoring, $task);
+            }
         }
 
         $normalizedData['_meta']['deliveryExecutionScoring'] =
@@ -67,7 +94,7 @@ class SingleTaskPaginatorNormalizer implements NormalizerInterface
         return $normalizedData;
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof SingleTaskPaginator;
     }
@@ -113,14 +140,42 @@ class SingleTaskPaginatorNormalizer implements NormalizerInterface
         ];
     }
 
+    private function normalizeTest(Test $test): array
+    {
+        return [
+            'id' => $test->getId()->asString(),
+            'qtiIdentifier' => $test->getTestQtiIdentifier(),
+            'deliveryId' => $test->getId()->asString()
+        ];
+    }
+
     private function normalizeDeliveryExecutionScoring(?DeliveryExecutionScoring $deliveryExecutionScoring, Task $task): array
     {
         return [
             'id' => $deliveryExecutionScoring?->getId()->asString(),
+            'userId' => $deliveryExecutionScoring?->getUserId(),
             'note' => $deliveryExecutionScoring?->getNote(),
             'suspicious' => $deliveryExecutionScoring?->isSuspicious(),
             'suspiciousNote' => $deliveryExecutionScoring?->getSuspiciousNote(),
-            'deliveryExecutionId' => $deliveryExecutionScoring?->getTaoDeliveryExecutionId() ?? $task->getItemAttempt()->getTaoDeliveryExecutionId(),
+            'notEnoughBasisForAssessment' => $deliveryExecutionScoring?->hasNotEnoughBasisForAssessment(),
+            'notEnoughBasisForAssessmentNote' => $deliveryExecutionScoring?->getNotEnoughBasisForAssessmentNote(),
+            'deliveryExecutionId' => $deliveryExecutionScoring?->getTaoDeliveryExecutionId() ?? $task->getTaoDeliveryExecutionId(),
         ];
+    }
+
+    private function getSessionTokenFlags(Task $task): array
+    {
+        $sessionTokenId = $task->getSessionTokenId();
+
+        if (null === $sessionTokenId) {
+            return [false, false];
+        }
+
+        try {
+            $sessionToken = $this->sessionTokenRepository->findById(new SessionTokenId($sessionTokenId));
+            return [$sessionToken->isAdministrative(), $sessionToken->isInterrupted()];
+        } catch (SessionTokenNotFoundException $e) {
+            return [false, false];
+        }
     }
 }

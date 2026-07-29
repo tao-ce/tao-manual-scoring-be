@@ -15,6 +15,7 @@ use App\Domain\Entity\Item;
 use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\Task;
 use App\Domain\ValueObject\Id\TaskId;
+use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringGetter;
 use App\Service\Task\TaskCollectionGetter;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -22,13 +23,15 @@ use Psr\Log\LoggerInterface;
 final class TaskCollectionGetterTest extends TestCase
 {
     private LoggerInterface $loggerMock;
+    private DeliveryExecutionScoringGetter $deliveryExecutionScoringGetter;
     private TaskCollectionGetter $taskCollectionGetter;
 
     protected function setUp(): void
     {
         $this->loggerMock = $this->createMock(LoggerInterface::class);
+        $this->deliveryExecutionScoringGetter = $this->createMock(DeliveryExecutionScoringGetter::class);
 
-        $this->taskCollectionGetter = new TaskCollectionGetter();
+        $this->taskCollectionGetter = new TaskCollectionGetter($this->deliveryExecutionScoringGetter);
     }
 
     public function testGetSubmittableTasksReturnNoTask(): void

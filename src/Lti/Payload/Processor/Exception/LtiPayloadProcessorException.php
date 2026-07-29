@@ -262,6 +262,24 @@ class LtiPayloadProcessorException extends InvalidArgumentException
         );
     }
 
+    public static function fromNoTasksForDeliveryExecutionIds(array $data = []): self
+    {
+        return self::recoverable(
+            'No tasks to preview for delivery execution ids',
+            LtiPayloadProcessorErrorCode::noTasksToPreviewForDeliveryExecutionIds(),
+            $data,
+        );
+    }
+
+    public static function fromNoTasksForDeliveryAndTestTakerIds(array $data = []): self
+    {
+        return self::recoverable(
+            'No tasks to preview for delivery and test taker ids',
+            LtiPayloadProcessorErrorCode::noTasksToPreviewForDeliveryAndTestTakerIds(),
+            $data,
+        );
+    }
+
     private static function recoverable(string $message, LtiPayloadProcessorErrorCode $errorCode, array $data = []): self
     {
         return new self($message, true, $errorCode, $data);

@@ -58,7 +58,12 @@ final class LtiPayloadCustomClaimProcessorTest extends TestCase
 
         $this->sessionTokenMock
             ->expects(self::once())
-            ->method('updateScoringStrategy')
+            ->method('getUserId')
+            ->willReturn('user_id');
+
+        $this->sessionTokenMock
+            ->expects(self::once())
+            ->method('hydrateFromClaimData')
             ->with([
                 'deliveryId' => 'delivery-id',
                 'testTakerIds' => ['test-taker-id'],
@@ -123,7 +128,12 @@ final class LtiPayloadCustomClaimProcessorTest extends TestCase
 
         $this->sessionTokenMock
             ->expects(self::once())
-            ->method('updateScoringStrategy')
+            ->method('getUserId')
+            ->willReturn('user_id');
+
+        $this->sessionTokenMock
+            ->expects(self::once())
+            ->method('hydrateFromClaimData')
             ->with([
                 'deliveryId' => $out,
                 'testTakerIds' => ['test-taker-id'],
@@ -179,7 +189,12 @@ final class LtiPayloadCustomClaimProcessorTest extends TestCase
 
         $this->sessionTokenMock
             ->expects(self::once())
-            ->method('updateScoringStrategy')
+            ->method('getUserId')
+            ->willReturn('user_id');
+
+        $this->sessionTokenMock
+            ->expects(self::once())
+            ->method('hydrateFromClaimData')
             ->with([
                 'deliveryId' => 'delivery-id',
                 'testTakerIds' => ['test-taker-id'],

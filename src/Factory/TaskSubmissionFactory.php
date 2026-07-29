@@ -9,12 +9,17 @@ declare(strict_types=1);
 
 namespace App\Factory;
 
+use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\TaskSubmission;
 
 readonly class TaskSubmissionFactory
 {
-    public function createFromTask(Task $task, string $submissionId): TaskSubmission
+    public function createFromTask(
+        Task $task,
+        string $submissionId,
+        ?DeliveryExecutionScoring $deliveryExecutionScoring = null
+    ): TaskSubmission
     {
         return new TaskSubmission(
             $submissionId,
@@ -25,7 +30,9 @@ readonly class TaskSubmissionFactory
             $task->getNote(),
             $task->isBookmarked(),
             $task->getOrderNumber(),
-            $task->getHighlights()
+            $task->getHighlights(),
+            $deliveryExecutionScoring?->isSuspicious() ?? false,
+            $deliveryExecutionScoring?->hasNotEnoughBasisForAssessment() ?? false,
         );
     }
 }

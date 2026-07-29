@@ -12,7 +12,7 @@ namespace App\Tests\Unit\Repository\Query\Parameter;
 use App\Repository\Query\Parameter\MixedParameter;
 use stdClass;
 
-final class MixedParameterTest extends AbstractParameterTest
+final class MixedParameterTest extends AbstractParameter
 {
     protected function getClassName(): string
     {

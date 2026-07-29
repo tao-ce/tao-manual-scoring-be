@@ -11,9 +11,13 @@ namespace App\Service\Task;
 
 use App\Domain\Collection\TaskCollection;
 use App\Domain\Entity\Task;
+use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringGetter;
 
 readonly class TaskCollectionGetter
 {
+    public function __construct(
+        private DeliveryExecutionScoringGetter $deliveryExecutionScoringGetter,
+    ) {}
     public function getSubmittableTasks(TaskCollection $tasks): TaskCollection
     {
         $submittableTasks = new TaskCollection();
@@ -28,6 +32,14 @@ readonly class TaskCollectionGetter
 
     private function isSubmittableTask(Task $task): bool
     {
-        return $task->areAllOutcomeDeclarationScored();
+        $deliveryExecutionScoring = $this->deliveryExecutionScoringGetter
+            ->getDeliveryExecutionScoringForDeliveryExecutionId(
+                $task->getTaoDeliveryExecutionId(),
+                $task->getUserId(),
+                $task->isAppeal()
+            );
+
+        return $task->areAllOutcomeDeclarationScored() ||
+            ($deliveryExecutionScoring && $deliveryExecutionScoring->hasNotEnoughBasisForAssessment());
     }
 }

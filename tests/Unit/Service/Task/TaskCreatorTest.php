@@ -11,7 +11,9 @@ namespace App\Tests\Unit\Service\Task;
 
 use App\Domain\Entity\Item;
 use App\Domain\Entity\ItemAttempt;
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
+use App\Domain\ValueObject\Id\SessionTokenId;
 use App\Domain\ValueObject\TaskType;
 use App\Factory\TaskFactory;
 use App\Factory\TaskScoreFactory;
@@ -29,6 +31,7 @@ use Throwable;
 
 class TaskCreatorTest extends TestCase
 {
+    private const IS_APPEAL = false;
     private TaskFactory $taskFactoryMock;
     private TaskRepository $taskRepositoryMock;
     private TaskScoreFactory $taskScoreFactoryMock;
@@ -59,16 +62,20 @@ class TaskCreatorTest extends TestCase
     public function testItCanCreateTask(): void
     {
         $itemAttemptMock = $this->prepareItemAttemptMock($numOutcomeDeclarations = 3);
-        $task = new Task($itemAttemptMock, TaskType::fromString('scoring'), 'user-1', 'session-1');
+        $task = new Task(TaskType::fromString('scoring'), 'user-1', 'session-1', self::IS_APPEAL);
+        $task->setItemAttempt($itemAttemptMock);
+
+        $sessionMock = $this->createMock(SessionToken::class);
+        $sessionMock->method('getUserId')->willReturn('user-1');
+        $sessionMock->method('getId')->willReturn(new SessionTokenId('session-1'));
 
         $this->taskFactoryMock
             ->expects(self::once())
-            ->method('create')
+            ->method('createFromItemAttempt')
             ->with(
                 $itemAttemptMock,
                 TaskType::fromString('scoring'),
-                'user-1',
-                'session-1',
+                $sessionMock
             )
             ->willReturn($task);
 
@@ -81,7 +88,11 @@ class TaskCreatorTest extends TestCase
             ->expects(self::once())
             ->method('flush');
 
-        $taskCreated = $this->subject->createTask($itemAttemptMock, TaskType::scoring(), 'user-1', 'session-1');
+        $taskCreated = $this->subject->createTaskForItemAttempt(
+            $itemAttemptMock,
+            TaskType::scoring(),
+            $sessionMock,
+        );
 
         self::assertSame(3, $taskCreated->getTaskScores()->count());
     }

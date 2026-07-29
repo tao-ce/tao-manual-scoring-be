@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2024-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -30,6 +30,13 @@ class SortGroup
         $unScoredFirst = $sessionToken->getDatum(self::DATA_UNSCORED_FIRST);
         if ('true' === $unScoredFirst || true === $unScoredFirst) {
             $sortGroup[] = UnScoredFirst::class;
+        }
+
+        //TODO: for now support of different sorting groups is not required, so we stick to deliveryId only
+        if ($sessionToken->isScoringModeTest()) {
+            $sortGroup[] = SortByDeliveryId::class;
+
+            return $sortGroup;
         }
 
         $sortBy = $sessionToken->getDatum(self::DATA_PRESENTATION_ORDER);

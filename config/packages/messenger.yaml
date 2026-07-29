@@ -20,6 +20,17 @@ parameters:
     messenger.transport.grader-scores.topic: '%env(MESSENGER_GRADER_SCORES_QUEUE_TOPIC)%'
     messenger.transport.grader-statuses.dsn: '%env(MESSENGER_GRADER_STATUSES_DSN)%'
     messenger.transport.grader-statuses.topic: '%env(MESSENGER_GRADER_STATUSES_QUEUE_TOPIC)%'
+    # Data policy (incoming/outgoing)
+    messenger.transport.data-policy.removal.dsn: '%env(MESSENGER_DATA_POLICY_REMOVAL_DSN)%'
+    messenger.transport.data-policy.removal.subscription: '%env(MESSENGER_DATA_POLICY_REMOVAL_QUEUE_SUBSCRIPTION)%'
+    messenger.transport.data-policy.removal-confirmation.dsn: '%env(MESSENGER_DATA_POLICY_REMOVAL_CONFIRMATION_DSN)%'
+    messenger.transport.data-policy.removal-confirmation.topic: '%env(MESSENGER_DATA_POLICY_REMOVAL_CONFIRMATION_QUEUE_TOPIC)%'
+    messenger.transport.data-policy.full-removal-check.dsn: '%env(MESSENGER_DATA_POLICY_FULL_REMOVAL_CHECK_DSN)%'
+    messenger.transport.data-policy.full-removal-check.subscription: '%env(MESSENGER_DATA_POLICY_FULL_REMOVAL_CHECK_QUEUE_SUBSCRIPTION)%'
+    messenger.transport.data-policy.full-removal-confirmation.dsn: '%env(MESSENGER_DATA_POLICY_FULL_REMOVAL_CONFIRMATION_DSN)%'
+    messenger.transport.data-policy.full-removal-confirmation.topic: '%env(MESSENGER_DATA_POLICY_FULL_REMOVAL_CONFIRMATION_QUEUE_TOPIC)%'
+    messenger.transport.activity-logs.dsn: '%env(MESSENGER_ACTIVITY_LOGS_DSN)%'
+    messenger.transport.activity-logs.topic: '%env(MESSENGER_ACTIVITY_LOGS_QUEUE_TOPIC)%'
 
 framework:
     messenger:
@@ -75,6 +86,40 @@ framework:
                             maxMessages: 10
                     topic:
                         name: '%messenger.transport.grader-statuses.topic%'
+            data-policy-removal-request:
+                dsn: '%messenger.transport.data-policy.removal.dsn%'
+                serializer: App\Messenger\Serializer\DataPolicyRequestMessageSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.data-policy.removal.subscription%'
+            data-policy-removal-confirmation:
+                dsn: '%messenger.transport.data-policy.removal-confirmation.dsn%'
+                serializer: messenger.transport.symfony_serializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                    topic:
+                        name: '%messenger.transport.data-policy.removal-confirmation.topic%'
+            data-policy-full-removal-check:
+                dsn: '%messenger.transport.data-policy.full-removal-check.dsn%'
+                serializer: App\Messenger\Serializer\DataPolicyRequestMessageSerializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                        name: '%messenger.transport.data-policy.full-removal-check.subscription%'
+            data-policy-full-removal-confirmation:
+                dsn: '%messenger.transport.data-policy.full-removal-confirmation.dsn%'
+                serializer: messenger.transport.symfony_serializer
+                options:
+                    subscription:
+                        pull:
+                            maxMessages: 10
+                    topic:
+                        name: '%messenger.transport.data-policy.full-removal-confirmation.topic%'
             failures:
                 dsn: '%messenger.transport.failures.dsn%'
                 options:
@@ -84,6 +129,11 @@ framework:
                         pull:
                             maxMessages: 10
                         name: '%messenger.transport.failures.subscription%'
+            activity-logs:
+                dsn: '%messenger.transport.activity-logs.dsn%'
+                options:
+                    topic:
+                        name: '%messenger.transport.activity-logs.topic%'
         routing:
             # Internal
             App\Domain\Message\Event\LtiTasksCreatedEvent: sync
@@ -92,12 +142,18 @@ framework:
             # Incoming
             OAT\Library\GraderMessengerBridge\Message\Command\CreateDeliveryCommand: grader-deliveries
             OAT\Library\GraderMessengerBridge\Message\Command\CreateResponsesCommand: grader-responses
+            App\Messenger\Message\DataPolicy\RemovalRequestMessage: data-policy-removal-request
+            App\Messenger\Message\DataPolicy\FullRemovalCheckRequestMessage: data-policy-full-removal-check
             # Outgoing
             OAT\Library\GraderMessengerBridge\Message\Command\SendScoresCommand: grader-scores
             OAT\Library\GraderMessengerBridge\Message\Event\DeliveryExecutionReadyForScoringEvent: grader-statuses
+            App\Messenger\Message\DataPolicy\RemovalConfirmationMessage: data-policy-removal-confirmation
+            App\Messenger\Message\DataPolicy\FullRemovalConfirmationMessage: data-policy-full-removal-confirmation
+            App\Domain\Message\Event\ActivityLogEvent: activity-logs
         buses:
             messenger.bus.default:
                 default_middleware: allow_no_handlers
                 middleware:
                     - OAT\Library\CorrelationIdsMessenger\Middleware\CorrelationIdsMiddleware
                     - App\Messenger\Middleware\RemoveBusNameStampFromNonInternalMessagesMiddleware
+

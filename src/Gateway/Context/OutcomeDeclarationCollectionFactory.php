@@ -17,21 +17,38 @@ use OAT\Library\GraderMessengerBridge\Context\OutcomeDeclarationContextCollectio
 
 final class OutcomeDeclarationCollectionFactory
 {
-    public function create(TaskScoreCollection $taskScores): OutcomeDeclarationContextCollection
+    public function create(TaskScoreCollection $taskScores, bool $hasNotEnoughBasisForAssessment): OutcomeDeclarationContextCollection
     {
         $outcomeDeclarationContextCollection = new OutcomeDeclarationContextCollection();
 
         /** @var TaskScore $taskScore */
         foreach ($taskScores as $taskScore) {
+
+            if (null === $taskScore->getValue() && !$hasNotEnoughBasisForAssessment) {
+                throw ContextInvalidArgumentException::invalidScore();
+            }
+
+            $outcomeDeclarationContext = new OutcomeDeclarationContext(
+                $taskScore->getOutcomeDeclarationId(),
+                $taskScore->getValue()
+            );
+
+            if (null !== $taskScore->getValue() && $taskScore->getOutcomeDeclaration()->hasScoringScale()) {
+                $scaleMap = $taskScore->getOutcomeDeclaration()->getScoringScaleMap();
+
+                if (!isset($scaleMap[$taskScore->getValue()])) {
+                    throw ContextInvalidArgumentException::invalidScaleValue($taskScore->getValue());
+                }
+
+                $outcomeDeclarationContext->setScale($scaleMap[$taskScore->getValue()]);
+            }
+
             $outcomeDeclarationContextCollection->addOutcomeDeclaration(
-                new OutcomeDeclarationContext(
-                    $taskScore->getOutcomeDeclarationId(),
-                    $taskScore->getValue()
-                )
+                $outcomeDeclarationContext
             );
         }
 
-        if (empty($outcomeDeclarationContextCollection->getOutcomeDeclarations())) {
+        if (!$hasNotEnoughBasisForAssessment && empty($outcomeDeclarationContextCollection->getOutcomeDeclarations())) {
             throw ContextInvalidArgumentException::invalidOutcomeDeclarations();
         }
 

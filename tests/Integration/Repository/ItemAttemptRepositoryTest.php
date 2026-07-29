@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020-2022 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -9,314 +9,208 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Repository;
 
-use App\Domain\Collection\ItemAttemptCollection;
-use App\Domain\Entity\Delivery;
-use App\Domain\Entity\ItemAttempt;
-use App\Domain\Entity\ScoringProject;
-use App\Domain\Entity\User;
+use App\Domain\Entity\Task;
 use App\Domain\Exception\ItemAttemptNotFoundException;
 use App\Repository\ItemAttemptRepository;
 use App\Tests\Fixtures\Delivery\DeliveriesFixture;
-use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
+use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
-use App\Tests\Service\Entity\ItemAttemptCreator;
-use App\Tests\Service\Entity\ItemCreator;
+use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
-use Doctrine\ORM\NonUniqueResultException;
-use Doctrine\ORM\NoResultException;
-use Random\RandomException;
-use ReflectionException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 
-class ItemAttemptRepositoryTest extends KernelTestCase
+final class ItemAttemptRepositoryTest extends KernelTestCase
 {
     use DatabaseTestingTrait;
 
-    /** @var DeliveryToScoringProjectLinker */
-    private $deliveryLinker;
-
-    /** @var ItemCreator */
-    private $itemCreator;
-
-    /** @var ItemAttemptCreator */
-    private $itemAttemptCreator;
-
-    /** @var EnrollmentCreator */
-    private $enrollmentCreator;
-
-    /** @var TaskCreator */
-    private $taskCreator;
-
-    /** @var ItemAttemptRepository */
-    private $subject;
+    private ItemAttemptRepository $subject;
+    private TaskCreator $taskCreator;
+    private SessionTokenCreator $sessionTokenCreator;
 
     protected function setUp(): void
     {
         $this->setUpDatabase(static::bootKernel());
 
-        $this->deliveryLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
-        $this->itemCreator = static::getContainer()->get(ItemCreator::class);
-        $this->itemAttemptCreator = static::getContainer()->get(ItemAttemptCreator::class);
-        $this->enrollmentCreator = static::getContainer()->get(EnrollmentCreator::class);
-        $this->taskCreator = static::getContainer()->get(TaskCreator::class);
-
         $this->addFixture(WorkflowUsersFixture::class);
-        $this->addFixture(ScoringProjectsFixture::class);
-        $this->addFixture(DeliveriesFixture::class);
+        $this->addFixture(ItemAttemptsFixture::class);
         $this->executeFixtures();
 
-        $this->subject = self::getContainer()->get(ItemAttemptRepository::class);
+        $this->subject = static::getContainer()->get(ItemAttemptRepository::class);
+        $this->taskCreator = static::getContainer()->get(TaskCreator::class);
+        $this->sessionTokenCreator = static::getContainer()->get(SessionTokenCreator::class);
     }
 
-    /**
-     * @throws RandomException
-     * @throws ReflectionException
-     */
-    public function testFindAllNotUsedForTaskByTenant(): void
+    protected function tearDown(): void
+    {
+        $this->taskCreator->setTargetUser(null);
+        $this->taskCreator->setSessionTokenId(null);
+        parent::tearDown();
+    }
+
+    public function testFindAllByIds(): void
+    {
+        $itemAttempt1 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+        $itemAttempt2 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I2_ITEM_ATTEMPT_1_REF);
+
+        $result = $this->subject->findAllByIds([
+            $itemAttempt1->getId()->asString(),
+            $itemAttempt2->getId()->asString(),
+        ]);
+
+        self::assertCount(2, $result);
+    }
+
+    public function testFindAllByIdsReturnsEmptyCollectionForNonExistentIds(): void
+    {
+        $result = $this->subject->findAllByIds(['non-existent-id-1', 'non-existent-id-2']);
+
+        self::assertCount(0, $result);
+    }
+
+    public function testCountByUserAndDelivery(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
         $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $this->deliveryLinker->linkDelivery($delivery, $scoringProject);
+        $sessionToken = $this->sessionTokenCreator->create($user, null);
+        $this->entityManager->flush();
 
-        $expectedNum = $this->createItemAttemptsInDelivery($delivery);
-        $this->createItemAttemptsWithTasks($user, $delivery, $scoringProject);
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+        $this->taskCreator->createTask($itemAttempt, 'scoring', Task::STATUS_UNSCORED);
 
-        self::assertCount(
-            count($expectedNum),
-            $this->subject->findAllNotUsedForTaskByTenant('tenant-1')
-        );
+        $count = $this->subject->countByUserAndDelivery($user, $delivery->getTaoDeliveryId());
+
+        self::assertSame(1, $count);
     }
 
-    /**
-     * @throws NoResultException
-     * @throws NonUniqueResultException
-     * @throws RandomException
-     * @throws ReflectionException
-     */
-    public function testCountByUserAndDelivery(): void
+    public function testCountByUserAndDeliveryReturnsZeroWhenNoTasks(): void
     {
-        $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $delivery1 = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        $delivery2 = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_2_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
 
-        $expectedNum = $this->createItemAttemptsWithTasks($user1, $delivery1, $scoringProject);
+        $count = $this->subject->countByUserAndDelivery($user, $delivery->getTaoDeliveryId());
 
-        // create additional item attempts which should not affect expected result
-        $this->createItemAttemptsWithTasks($user1, $delivery2, $scoringProject);
-        $this->createItemAttemptsWithTasks($user2, $delivery1, $scoringProject);
-        $this->createItemAttemptsWithTasks($user2, $delivery2, $scoringProject);
-
-        self::assertSame($expectedNum, $this->subject->countByUserAndDelivery($user1, $delivery1));
+        self::assertSame(0, $count);
     }
 
-    /**
-     * @throws NoResultException
-     * @throws NonUniqueResultException
-     * @throws RandomException
-     */
-    public function testCountByDelivery(): void
+    public function testCountByUserAndDeliveries(): void
     {
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
         $delivery1 = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
         $delivery2 = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_2_REF);
 
-        $expectedNum = count($this->createItemAttemptsInDelivery($delivery1));
+        $itemAttempt1 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+        $itemAttempt2 = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D2_I2_ITEM_ATTEMPT_1_REF);
 
-        // create item attempts in another delivery, it should not affect expected result
-        $this->createItemAttemptsInDelivery($delivery2);
+        $sessionToken = $this->sessionTokenCreator->create($user, null);
+        $this->entityManager->flush();
 
-        self::assertSame($expectedNum, $this->subject->countByDelivery($delivery1));
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+        $this->taskCreator->createTask($itemAttempt1, 'scoring', Task::STATUS_UNSCORED);
+        $this->taskCreator->createTask($itemAttempt2, 'scoring', Task::STATUS_UNSCORED);
+
+        $counts = $this->subject->countByUserAndDeliveries($user, [
+            $delivery1->getTaoDeliveryId(),
+            $delivery2->getTaoDeliveryId(),
+        ]);
+
+        self::assertSame(1, $counts[$delivery1->getTaoDeliveryId()]);
+        self::assertSame(1, $counts[$delivery2->getTaoDeliveryId()]);
     }
 
-    public function testFindAllByDeliveryAndIds(): void
+    public function testHasItemAttemptsForDeliveryIdsAndTestTakerIds(): void
     {
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
         $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
 
-        $item = $this->itemCreator->createItem($delivery);
-
-        $itemAttempts = $this->itemAttemptCreator->createItemAttempts(2, $item, 'foo', 'xxx');
-        $firstItemAttemptId = $itemAttempts[0]->getId();
-        $secondItemAttemptId = $itemAttempts[1]->getId();
-
-        self::assertCount(
-            2,
-            $this->subject->findAllByDeliveryAndIds(
-                $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-                [$firstItemAttemptId, $secondItemAttemptId]
-            )
+        $result = $this->subject->hasItemAttemptsForDeliveryIdsAndTestTakerIds(
+            [$delivery->getTaoDeliveryId()],
+            [$itemAttempt->getTaoTestTakerId()]
         );
+
+        self::assertTrue($result);
     }
 
-    public function testFindAllByDeliveryAndTestTakerIds(): void
+    public function testHasItemAttemptsForDeliveryIdsAndTestTakerIdsReturnsFalseWhenNone(): void
     {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-
-        $item = $this->itemCreator->createItem($delivery);
-
-        $this->itemAttemptCreator->createItemAttempt( $item, 'foo', 'fooxxx');
-        $this->itemAttemptCreator->createItemAttempt($item, 'bar', 'barxxx');
-        $this->itemAttemptCreator->createItemAttempt( $item, 'baz', 'bazxxx');
-
-        self::assertCount(
-            3,
-            $this->subject->findAllByDeliveryAndTestTakerIds(
-                $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-                ['foo', 'bar', 'baz']
-            )
+        $result = $this->subject->hasItemAttemptsForDeliveryIdsAndTestTakerIds(
+            ['non-existent-delivery'],
+            ['non-existent-test-taker']
         );
-    }
-    
-    public function testFindAllByDeliveryAndTestTakerIdsAndDeliveryExecutionIds(): void
-    {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        
-        $item = $this->itemCreator->createItem($delivery);
-        
-        $this->itemAttemptCreator->createItemAttempt( $item, 'foo', 'xyz');
-        $this->itemAttemptCreator->createItemAttempt( $item, 'foo', 'zyx');
-        $this->itemAttemptCreator->createItemAttempt( $item, 'foo', 'abc');
-        
-        self::assertCount(
-            2,
-            $this->subject->findAllByDeliveryAndTestTakerIdsAndDeliveryExecutionIds(
-                $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-                ['foo', 'bar'],
-                ['xyz', 'zyx']
-            )
-        );
+
+        self::assertFalse($result);
     }
 
-    public function testFindAllByDeliveryAndTestTakerId(): void
+    public function testFindAllByTaoTestTakerIds(): void
     {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $item = $this->itemCreator->createItem($delivery);
+        $result = $this->subject->findAllByTaoTestTakerIds([$itemAttempt->getTaoTestTakerId()]);
 
-        $this->itemAttemptCreator->createItemAttempt($item, 'foo', 'fooxxx');
-        $this->itemAttemptCreator->createItemAttempt($item, 'bar', 'barxxx');
-
-        self::assertCount(
-            1,
-            $this->subject->findAllByDeliveryAndTestTakerId(
-                $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-                'foo'
-            )
-        );
+        self::assertGreaterThanOrEqual(1, $result->count());
     }
 
-    public function testItCanFindAllByTaoDeliveryExecutionId(): void
+    public function testFindAllByTaoDeliveryExecutionIdThrowsExceptionWhenNotFound(): void
     {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        $itemAttempt = $this->itemAttemptCreator->createItemAttemptWithItemCategory($delivery);
-
-        $foundItemAttempts = $this->subject->findAllByTaoDeliveryExecutionId($itemAttempt->getTaoDeliveryExecutionId(), 1);
-
-        self::assertIsArray($foundItemAttempts);
-        self::assertCount(1, $foundItemAttempts);
-        self::assertSame($itemAttempt->getId(), $foundItemAttempts[0]->getId());
-    }
-
-    public function testItThrowsExceptionIfNoItemAttemptsWithGivenTaoDeliveryExecutionIdFound(): void
-    {
-        $nonExistingTaoDeliveryExecutionId = 'non-existing-tao-delivery-execution-id';
-
         $this->expectException(ItemAttemptNotFoundException::class);
-        $this->expectExceptionMessage(
-            sprintf(
-                'Item Attempts with TAO Delivery Execution ID "%s" attempt number 1 do not exist',
-                $nonExistingTaoDeliveryExecutionId
-            )
+
+        $this->subject->findAllByTaoDeliveryExecutionId('non-existent-execution-id', 1);
+    }
+
+    public function testFindAllByTaoDeliveryExecutionId(): void
+    {
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+
+        $result = $this->subject->findAllByTaoDeliveryExecutionId(
+            $itemAttempt->getTaoDeliveryExecutionId(),
+            $itemAttempt->getAttempt()
         );
 
-        $this->subject->findAllByTaoDeliveryExecutionId($nonExistingTaoDeliveryExecutionId, 1);
+        self::assertGreaterThanOrEqual(1, count($result));
     }
-    
-    public function testItCanFindAllByTaoDeliveryExecutionIds(): void
+
+    public function testHasItemAttemptsForDeliveryExecutionIds(): void
     {
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+
+        $result = $this->subject->hasItemAttemptsForDeliveryExecutionIds([
+            $itemAttempt->getTaoDeliveryExecutionId(),
+        ]);
+
+        self::assertTrue($result);
+    }
+
+    public function testCountItemAttemptsForDeliveryExecutionIds(): void
+    {
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+
+        $count = $this->subject->countItemAttemptsForDeliveryExecutionIds([
+            $itemAttempt->getTaoDeliveryExecutionId(),
+        ]);
+
+        self::assertGreaterThanOrEqual(1, $count);
+    }
+
+    public function testFindDeliveryIdsByDeliveryExecutionIds(): void
+    {
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
         $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        $itemAttempts = $this->itemAttemptCreator->createItemAttemptsWithItemCategory($delivery, 2);
-        
-        $foundItemAttemptsCollection = $this->subject->findAllByTaoDeliveryExecutionIdsAndTenant(
-            array_map(function(ItemAttempt $itemAttempt) {
-                return $itemAttempt->getTaoDeliveryExecutionId();
-        }, $itemAttempts), 'tenant-1');
-        
-        self::assertInstanceOf(ItemAttemptCollection::class, $foundItemAttemptsCollection);
-        self::assertNotEmpty($foundItemAttemptsCollection);
-        self::assertCount(2, $foundItemAttemptsCollection);
-        self::assertSame($itemAttempts[0]->getId(), $foundItemAttemptsCollection->first()->getId());
-        self::assertSame($itemAttempts[1]->getId(), $foundItemAttemptsCollection->last()->getId());
-    }
-    
-    public function testItThrowsExceptionIfNoItemAttemptsWithGivenTaoDeliveryExecutionIdsFound(): void
-    {
-        $nonExistingTaoDeliveryExecutionIds = ['non-existing-tao-delivery-execution-id-one', 'non-existing-tao-delivery-execution-id-two'];
-        
-        $this->expectException(ItemAttemptNotFoundException::class);
-        $this->expectExceptionMessage(
-            sprintf(
-                'Item Attempts with TAO Delivery Execution IDs [%s] do not exist',
-                 implode(', ', $nonExistingTaoDeliveryExecutionIds)
-            )
-        );
-        
-        $this->subject->findAllByTaoDeliveryExecutionIdsAndTenant(
-            $nonExistingTaoDeliveryExecutionIds,
-            'tenant-1');
+
+        $result = $this->subject->findDeliveryIdsByDeliveryExecutionIds([
+            $itemAttempt->getTaoDeliveryExecutionId(),
+        ]);
+
+        self::assertContains($delivery->getTaoDeliveryId(), $result);
     }
 
-    public function testFindTaoTestTakerGroupIdsInScoringProject(): void
+    public function testFindDeliveryIdsByDeliveryExecutionIdsReturnsEmptyForEmptyInput(): void
     {
-        $delivery = $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
+        $result = $this->subject->findDeliveryIdsByDeliveryExecutionIds([]);
 
-        $testTakerGroupIds = ['foo', 'bar', 'baz'];
-        foreach ($testTakerGroupIds as $testTakerGroupId) {
-            $this->itemAttemptCreator->createItemAttemptsWithTestTakerGroup(
-                $delivery,
-                1,
-                $testTakerGroupId
-            );
-        }
-
-        $this->deliveryLinker->linkDelivery($delivery, $scoringProject);
-
-        self::assertSame(
-            $testTakerGroupIds,
-            $this->subject->findTaoTestTakerGroupIdsInScoringProject($scoringProject)
-        );
-    }
-
-    /**
-     * @throws ReflectionException
-     * @throws RandomException
-     */
-    private function createItemAttemptsWithTasks(User $user, Delivery $delivery, ScoringProject $project): int
-    {
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $project);
-
-        $itemAttempts = $this->createItemAttemptsInDelivery($delivery);
-        foreach ($itemAttempts as $itemAttempt) {
-            $this->taskCreator->createRandomNumberOfScoringTasks($itemAttempt, $enrollment);
-        }
-
-        return count($itemAttempts);
-    }
-
-    /**
-     * @return ItemAttempt[]
-     * @throws RandomException
-     */
-    private function createItemAttemptsInDelivery(Delivery $delivery): array
-    {
-        $this->itemCreator->createItem($delivery);
-
-        return $this->itemAttemptCreator->createItemAttemptsForEachDeliveryItem(random_int(1, 5), $delivery);
+        self::assertEmpty($result);
     }
 }

@@ -10,10 +10,10 @@ declare(strict_types=1);
 namespace App\Tests\Fixtures\RefreshToken;
 
 use App\Domain\Entity\RefreshToken;
+use App\Tests\Fixtures\Fixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
 use App\Tests\Traits\FixtureReferenceResolverTrait;
 use Carbon\Carbon;
-use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
 use Doctrine\Persistence\ObjectManager;
 

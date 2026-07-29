@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Service\Entity;
 
 use App\Domain\Entity\Item;
-use App\Domain\Entity\OutcomeDeclaration;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 
 class OutcomeDeclarationCreator extends AbstractEntityCreator
 {
@@ -20,9 +20,15 @@ class OutcomeDeclarationCreator extends AbstractEntityCreator
         int $maximumValue,
         Item $item
     ): OutcomeDeclaration {
-        $outcomeDeclaration = new OutcomeDeclaration($qtiIdentifier, $minimumValue, $maximumValue, $item);
+        $outcomeDeclaration = new OutcomeDeclaration(
+            uniqid('outcome-declaration-', true),
+            $qtiIdentifier,
+            $minimumValue,
+            $maximumValue
+        );
 
-        $this->entityManager->persist($outcomeDeclaration);
+        $item->addOutcomeDeclaration($outcomeDeclaration);
+        $this->entityManager->persist($item);
         $this->entityManager->flush();
 
         return $outcomeDeclaration;

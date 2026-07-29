@@ -20,7 +20,7 @@ class SessionTokenNormalizer implements NormalizerInterface
     public const CONTEXT_VIEW_ERRORS = 'errors';
 
     /** @param SessionToken $sessionToken */
-    public function normalize($sessionToken, string $format = null, array $context = []): array
+    public function normalize($sessionToken, ?string $format = null, array $context = []): array
     {
         if (($context[self::CONTEXT_VIEW] ?? null) == self::CONTEXT_VIEW_ERRORS) {
             return $this->normalizeErrors($sessionToken);
@@ -29,7 +29,7 @@ class SessionTokenNormalizer implements NormalizerInterface
         throw new InvalidArgumentException('Normalizer context is not specified or not supported');
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof SessionToken;
     }

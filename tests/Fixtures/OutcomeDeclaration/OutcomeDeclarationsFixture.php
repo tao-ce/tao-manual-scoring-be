@@ -8,7 +8,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Fixtures\OutcomeDeclaration;
 
-use App\Domain\Entity\OutcomeDeclaration;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Tests\Fixtures\Fixture;
 use App\Tests\Fixtures\Item\ItemsFixture;
 use App\Tests\Traits\FixtureReferenceResolverTrait;
@@ -73,24 +73,38 @@ class OutcomeDeclarationsFixture extends Fixture implements DependentFixtureInte
      */
     public function load(ObjectManager $manager): void
     {
+        $itemOutcomeDeclarations = [];
+
         foreach ($this->getOutcomeData() as $outcomeDeclarationReference => $itemReference) {
             $item = $this->getItemByReference($itemReference);
+            $itemId = $item->getId()->asString();
 
             $outcomeDeclaration = new OutcomeDeclaration(
+                $outcomeDeclarationReference,
                 self::getQtiIdentifierFromReference($outcomeDeclarationReference),
                 self::getMinimumValueFromReference($outcomeDeclarationReference),
                 self::getMaximumValueFromReference($outcomeDeclarationReference),
-                $item
+                self::getInterpretationFromReference($outcomeDeclarationReference),
+                self::getLongInterpretationFromReference($outcomeDeclarationReference)
             );
 
-            $this->setId($outcomeDeclaration, $outcomeDeclarationReference);
+            if (!isset($itemOutcomeDeclarations[$itemId])) {
+                $itemOutcomeDeclarations[$itemId] = [
+                    'item' => $item,
+                    'outcomeDeclarations' => [],
+                ];
+            }
+            $itemOutcomeDeclarations[$itemId]['outcomeDeclarations'][] = $outcomeDeclaration;
+            $this->setLocalReference($outcomeDeclarationReference, $outcomeDeclaration);
+        }
 
-            $outcomeDeclaration
-                ->setInterpretation(self::getInterpretationFromReference($outcomeDeclarationReference))
-                ->setLongInterpretation(self::getLongInterpretationFromReference($outcomeDeclarationReference));
+        $reflectionProperty = new \ReflectionProperty(\App\Domain\Entity\AbstractDeliveryElement::class, 'outcomeDeclarations');
+        $reflectionProperty->setAccessible(true);
 
-            $manager->persist($outcomeDeclaration);
-            $this->setReference($outcomeDeclarationReference, $outcomeDeclaration);
+        foreach ($itemOutcomeDeclarations as $data) {
+            $item = $data['item'];
+            $newCollection = new \App\Model\OutcomeDeclaration\OutcomeDeclarationCollection($data['outcomeDeclarations']);
+            $reflectionProperty->setValue($item, $newCollection);
         }
 
         $manager->flush();

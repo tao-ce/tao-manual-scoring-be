@@ -9,9 +9,14 @@ declare(strict_types=1);
 
 namespace App\Action\Task;
 
+use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Domain\Exception\DeliveryNotFoundException;
+use App\Domain\Exception\SessionTokenNotFoundException;
+use App\Domain\ValueObject\Id\SessionTokenId;
+use App\Repository\SessionTokenRepository;
 use App\Responder\SerializerResponder;
+use App\Service\Log\ActivityLoggerService;
 use App\Service\Task\CancelledTask\CancelledTasksMonitor;
 use App\Service\Task\Exception\TaskSubmitterException;
 use App\Service\Task\TaskSubmitter;
@@ -31,7 +36,9 @@ final readonly class PostTasksLtiAction
         private PostTaskRequestValidator $validator,
         private SerializerResponder      $responder,
         private TaskSubmitter            $taskSubmitter,
-        private CancelledTasksMonitor        $cancelledTasksMonitor,
+        private CancelledTasksMonitor    $cancelledTasksMonitor,
+        private ActivityLoggerService    $activityLoggerService,
+        private SessionTokenRepository   $sessionTokenRepository,
     ) { }
 
     /**
@@ -62,12 +69,30 @@ final readonly class PostTasksLtiAction
         $taskType = $this->validator->getTaskType($request);
 
         try {
-            $this->taskSubmitter->submitTasksOfUserLti($user, $taskType, $tenantId);
+            $tasks = $this->taskSubmitter->submitTasksOfUserLti($user, $taskType, $tenantId);
+
+            $sessionTokenId = $tasks->current()->getSessionTokenId();
+            if (null === $sessionTokenId) {
+                throw new SessionTokenNotFoundException();
+            }
+
+            $sessionToken = $this->sessionTokenRepository->findById(new SessionTokenId($sessionTokenId));
+
+            $this->activityLoggerService->logTasksAction(
+                ActivityLoggerService::ACTION_SUBMIT,
+                $user->getUsername(),
+                $sessionToken->isAdministrative(),
+                $tenantId,
+                ...array_values($tasks->toArray())
+            );
         } catch (DeliveryNotFoundException $exception) {
+            $this->activityLoggerService->logTaskError($user->getUsername(), $tenantId, $exception->getTraceAsString());
             throw new NotFoundHttpException($exception->getMessage());
         } catch (TaskSubmitterException $exception) {
+            $this->activityLoggerService->logTaskError($user->getUsername(), $tenantId, $exception->getTraceAsString());
             throw new ConflictHttpException($exception->getMessage());
         } catch (Throwable $exception) {
+            $this->activityLoggerService->logTaskError($user->getUsername(), $tenantId, $exception->getTraceAsString());
             throw new HttpException(
                 Response::HTTP_INTERNAL_SERVER_ERROR,
                 sprintf(

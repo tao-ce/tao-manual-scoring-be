@@ -15,9 +15,12 @@ use App\Validator\Exception\RequestValidationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use App\Tests\Traits\SqlCountingTrait;
 
 class CreateTokenRequestValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use HttpRequestTestingTrait;
 
     private const VALID_TENANT_ID = 'someValidTenantId';

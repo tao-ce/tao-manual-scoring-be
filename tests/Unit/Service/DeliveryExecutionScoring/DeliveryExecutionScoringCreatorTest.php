@@ -25,6 +25,7 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
     private const DELIVERY_EXECUTION_ID = 'delivery_execution_id_1';
     private const NOTE = 'note';
     private const SUSPICIOUS_NOTE = 'suspicious_note';
+    private const NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'not_enough_basis_for_assessment_note';
     private const TENANT_ID = 'tenant_id';
 
     private DeliveryExecutionScoringFactory $deliveryExecutionScoringFactoryMock;
@@ -54,7 +55,7 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
         $this->deliveryExecutionScoringRepositoryMock
             ->expects(self::once())
             ->method('findByTaoDeliveryExecutionIdAndUserId')
-            ->with(self::DELIVERY_EXECUTION_ID, self::USER_ID)
+            ->with(self::DELIVERY_EXECUTION_ID, self::USER_ID, true)
             ->willThrowException(new DeliveryExecutionScoringNotFoundException('message'));
 
         $deliveryExecutionScoring = new DeliveryExecutionScoring(
@@ -62,7 +63,10 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
             self::DELIVERY_EXECUTION_ID,
             self::NOTE,
             false,
-            self::SUSPICIOUS_NOTE
+            self::SUSPICIOUS_NOTE,
+            true,
+            self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE,
+            true,
         );
 
         $this->deliveryExecutionScoringFactoryMock
@@ -73,7 +77,9 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
                 self::DELIVERY_EXECUTION_ID,
                 self::NOTE,
                 false,
-                self::SUSPICIOUS_NOTE
+                self::SUSPICIOUS_NOTE,
+                true,
+                self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE
             )
             ->willReturn($deliveryExecutionScoring);
 
@@ -92,6 +98,9 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
             self::NOTE,
             false,
             self::SUSPICIOUS_NOTE,
+            true,
+            self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE,
+            true,
             self::TENANT_ID
         );
 
@@ -100,5 +109,7 @@ class DeliveryExecutionScoringCreatorTest extends TestCase
         $this->assertSame($deliveryExecutionScoringCreated->getNote(), self::NOTE);
         $this->assertFalse($deliveryExecutionScoringCreated->isSuspicious());
         $this->assertSame($deliveryExecutionScoringCreated->getSuspiciousNote(), self::SUSPICIOUS_NOTE);
+        $this->assertTrue($deliveryExecutionScoringCreated->hasNotEnoughBasisForAssessment());
+        $this->assertSame($deliveryExecutionScoringCreated->getNotEnoughBasisForAssessmentNote(), self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE);;
     }
 }

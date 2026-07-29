@@ -21,7 +21,6 @@ use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\Event\OnFlushEventArgs;
 use Doctrine\ORM\Events;
 use Doctrine\ORM\UnitOfWork;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 use stdClass;
 
@@ -106,7 +105,7 @@ class TaskCacheInvalidationSubscriberTest extends TestCase
 
     private function getOnFlushEventArgsMock(
         int $expectedConfigurationCalls,
-        Cache $resultCacheImplementation = null,
+        ?Cache $resultCacheImplementation = null,
         array $scheduledEntityInsertions = [],
         array $scheduledEntityUpdates = [],
         array $scheduledEntityDeletions = []

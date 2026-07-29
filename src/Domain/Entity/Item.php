@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -11,15 +11,12 @@ namespace App\Domain\Entity;
 
 use App\Domain\Collection\ItemAttemptCollection;
 use App\Domain\ValueObject\Id\ItemId;
-use App\Model\OutcomeDeclaration\OutcomeDeclaration;
-use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
 use DateTime;
 use Doctrine\Common\Collections\Collection;
 
-class Item extends AbstractEntity
+class Item extends AbstractDeliveryElement
 {
     private ?string $category = null;
-    private OutcomeDeclarationCollection $outcomeDeclarations;
     private Collection $itemAttempts;
 
     /** @var string[] */
@@ -28,16 +25,24 @@ class Item extends AbstractEntity
     public function __construct(
         private readonly string $qtiIdentifier,
         private readonly string $title,
-        private readonly string $taoDeliveryId,
-        private readonly string $testTitle,
-        private readonly string $testQtiIdentifier,
-        private readonly DateTime $receivedAt,
-        private readonly string $tenantId,
-        private readonly ?string $locale,
+        string $taoDeliveryId,
+        string $testTitle,
+        string $testQtiIdentifier,
+        DateTime $receivedAt,
+        string $tenantId,
+        ?string $locale,
         private int $orderNumber = 0
     )
     {
-        $this->outcomeDeclarations = new OutcomeDeclarationCollection();
+        parent::__construct(
+            $taoDeliveryId,
+            $testTitle,
+            $testQtiIdentifier,
+            $receivedAt,
+            $tenantId,
+            $locale
+        );
+
         $this->itemAttempts = new ItemAttemptCollection();
     }
 
@@ -49,11 +54,6 @@ class Item extends AbstractEntity
     public function getQtiIdentifier(): string
     {
         return $this->qtiIdentifier;
-    }
-
-    public function getLocale(): ?string
-    {
-        return $this->locale;
     }
 
     public function getTitle(): string
@@ -99,18 +99,6 @@ class Item extends AbstractEntity
         return $this->orderNumber;
     }
 
-    public function getOutcomeDeclarations(): OutcomeDeclarationCollection
-    {
-        return $this->outcomeDeclarations->sort();
-    }
-
-    public function addOutcomeDeclaration(OutcomeDeclaration $outcomeDeclaration): self
-    {
-        $this->outcomeDeclarations->add($outcomeDeclaration);
-
-        return $this;
-    }
-
     public function getItemAttempts(): ItemAttemptCollection
     {
         if (!$this->itemAttempts instanceof ItemAttemptCollection) {
@@ -125,30 +113,5 @@ class Item extends AbstractEntity
         $this->getItemAttempts()->add($itemAttempt);
 
         return $this;
-    }
-
-    public function getTaoDeliveryId(): string
-    {
-        return $this->taoDeliveryId;
-    }
-
-    public function getTestTitle(): string
-    {
-        return $this->testTitle;
-    }
-
-    public function getTestQtiIdentifier(): string
-    {
-        return $this->testQtiIdentifier;
-    }
-
-    public function getReceivedAt(): DateTime
-    {
-        return $this->receivedAt;
-    }
-
-    public function getTenantId(): string
-    {
-        return $this->tenantId;
     }
 }

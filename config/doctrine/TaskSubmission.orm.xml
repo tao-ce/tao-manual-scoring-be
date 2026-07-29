@@ -23,5 +23,15 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
         <field name="bookmarked" type="boolean"/>
         <field name="orderNumber" type="integer"/>
         <field name="highlights" type="array"/>
+        <field name="suspicious" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
+        <field name="notEnoughBasisForAssessment" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
     </entity>
 </doctrine-mapping>

@@ -18,6 +18,7 @@ use App\Lti\Service\LtiTasksCreator;
 use App\Repository\ItemAttemptRepository;
 use App\Repository\SessionTokenRepository;
 use App\Repository\TaskRepository;
+use App\Repository\TestAttemptRepository;
 use App\Response\CancelledTaskResponse;
 use App\Service\Task\Exception\CancelledTasksReassignerException;
 use App\Service\Task\TaskCreator;
@@ -33,6 +34,7 @@ readonly class CancelledTasksReassigner
     public function __construct(
         private TaskRepository               $taskRepository,
         private ItemAttemptRepository        $itemAttemptRepository,
+        private TestAttemptRepository        $testAttemptRepository,
         private TaskCreator                  $taskCreator,
         private EntityManagerInterface       $em,
         private CancelledTaskResponseFactory $cancelledTaskResponseFactory,
@@ -118,7 +120,7 @@ readonly class CancelledTasksReassigner
      */
     private function reassignCancelledTasksFromTask(Task $task): ?CancelledTaskResponse {
 
-        $sessionId              = $task->getSessionTokenId();
+        $sessionId = $task->getSessionTokenId();
         if (null === $sessionId) {
             throw new DomainException(sprintf(
                 'Session Token ID is not set for Task id %s',
@@ -126,19 +128,9 @@ readonly class CancelledTasksReassigner
             );
         }
         $sessionToken           = $this->sessionTokenRepository->findById(new SessionTokenId($sessionId));
-        $userId                 = $task->getUserId();
-        $tenantId               = $task->getItemAttempt()->getItem()->getTenantId();
+        $tenantId               = $task->getTenantId();
 
-        $cancelledTasks = $this->taskRepository->findCancelledByUserAndSession($userId, $sessionId);
-
-        $this->logger->info(
-            sprintf(
-                'Identified %s cancelled Tasks to reassign for User ID %s and Session ID %s',
-                count($cancelledTasks),
-                $userId,
-                $sessionId
-            )
-        );
+        $cancelledTasks = $this->findCancelledTasks($sessionToken);
 
         if(empty($cancelledTasks)) {
             return null;
@@ -149,8 +141,14 @@ readonly class CancelledTasksReassigner
 
         $scoringCategory = $sessionToken->getDatum(LtiTasksCreator::DATA_SCORING_CATEGORY);
 
-        $currentItemAttempts = $this->itemAttemptRepository->findAllByTaoDeliveryExecutionIdsAndTenant($deliveryExecutionIds, $tenantId, $scoringCategory);
-        $this->taskCreator->createTasksFromItemAttempts($currentItemAttempts, $sessionToken, $cancelledTasks);
+        if ($sessionToken->isScoringModeTest() || $sessionToken->isScoringModeAll()) {
+            $currentTestAttempts = $this->testAttemptRepository->findAllByTaoDeliveryExecutionIdsAndTenant($deliveryExecutionIds, $tenantId);
+            $this->taskCreator->createTasksFromTestAttempts($currentTestAttempts, $sessionToken, $cancelledTasks);
+        }
+        if ($sessionToken->isScoringModeItem() || $sessionToken->isScoringModeAll()) {
+            $currentItemAttempts = $this->itemAttemptRepository->findAllByTaoDeliveryExecutionIdsAndTenant($deliveryExecutionIds, $tenantId, $scoringCategory);
+            $this->taskCreator->createTasksFromItemAttempts($currentItemAttempts, $sessionToken, $cancelledTasks);
+        }
 
         $allTasks = $this->taskRepository->findBy(
             ['sessionTokenId' => $sessionToken->getId()->asString()],
@@ -169,13 +167,43 @@ readonly class CancelledTasksReassigner
         return $this->cancelledTaskResponseFactory->createResponse($cancelledTasks, $firstTask);
     }
 
+    /**
+     * @return Task[]
+     */
+    private function findCancelledTasks(SessionToken $sessionToken): array
+    {
+        $cancelledItemTasks = [];
+        $cancelledTestTasks = [];
+
+        if ($sessionToken->isScoringModeItem() || $sessionToken->isScoringModeAll()) {
+            $cancelledItemTasks = $this->taskRepository->findCancelledItemTasksByUserAndSession($sessionToken->getUserId(), $sessionToken->getId()->asString());
+        }
+
+        if ($sessionToken->isScoringModeTest() || $sessionToken->isScoringModeAll()) {
+            $cancelledTestTasks = $this->taskRepository->findCancelledTestTasksByUserAndSession($sessionToken->getUserId(), $sessionToken->getId()->asString());
+        }
+
+        $cancelledTasks = array_merge($cancelledItemTasks, $cancelledTestTasks);
+
+        $this->logger->info(
+            sprintf(
+                'Identified %s cancelled Tasks to reassign for User ID %s and Session ID %s',
+                count($cancelledTasks),
+                $sessionToken->getUserId(),
+                $sessionToken->getId()->asString()
+            )
+        );
+
+        return $cancelledTasks;
+    }
+
     private function extractDeliveryExecutionIdsFromTasks(array $tasks): array
     {
         $deliveryExecutionIds = [];
 
         foreach ($tasks as $task) {
-            if (!in_array($task->getItemAttempt()->getTaoDeliveryExecutionId(), $deliveryExecutionIds)) {
-                $deliveryExecutionIds[] = $task->getItemAttempt()->getTaoDeliveryExecutionId();
+            if (!in_array($task->getTaoDeliveryExecutionId(), $deliveryExecutionIds)) {
+                $deliveryExecutionIds[] = $task->getTaoDeliveryExecutionId();
             }
         }
 

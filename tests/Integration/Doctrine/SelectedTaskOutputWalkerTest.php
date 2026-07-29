@@ -19,9 +19,12 @@ use Doctrine\ORM\Query;
 use Doctrine\ORM\Query\Parser;
 use ReflectionException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Tests\Traits\SqlCountingTrait;
 
 final class SelectedTaskOutputWalkerTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use DatabaseTestingTrait;
 
     private TaskCreator $taskCreator;

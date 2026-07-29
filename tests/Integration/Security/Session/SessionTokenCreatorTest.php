@@ -9,16 +9,13 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Security\Session;
 
-use App\Domain\Entity\SessionToken;
 use App\Domain\ValueObject\TaskType;
 use App\Security\Session\Exception\SessionTokenCreatorException;
 use App\Security\Session\SessionTokenCreator;
-use App\Tests\Fixtures\Delivery\DeliveriesFixture;
 use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
 use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\LtiUsersFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use OAT\Library\Lti1p3Core\Message\Payload\LtiMessagePayload;
@@ -27,10 +24,16 @@ use OAT\Library\Lti1p3Core\Message\Payload\MessagePayloadInterface;
 use OAT\Library\Lti1p3Core\Security\Jwt\TokenInterface;
 use OAT\Library\Lti1p3Core\Util\Collection\Collection;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Tests\Traits\SqlCountingTrait;
 
 class SessionTokenCreatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use DatabaseTestingTrait;
+
+    private const SCORING_MODE_KEY = 'scoringMode';
+    private const SCORING_MODE_VALUE = 'test';
 
     /** @var SessionTokenCreator */
     private $subject;
@@ -53,12 +56,6 @@ class SessionTokenCreatorTest extends KernelTestCase
     private function setUpTasks(): void
     {
         $taskCreator = static::getContainer()->get(TaskCreator::class);
-        $deliveryToScoringProjectLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
-
-        $deliveryToScoringProjectLinker->linkDelivery(
-            $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-            $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF),
-        );
 
         $taskCreator->createTask(
             $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF),
@@ -94,7 +91,7 @@ class SessionTokenCreatorTest extends KernelTestCase
 
         self::assertSame(
             $username,
-            $sessionToken->getUser()->getUsername()
+            $sessionToken->getUserId()
         );
     }
 
@@ -114,7 +111,7 @@ class SessionTokenCreatorTest extends KernelTestCase
 
         $sessionToken = $this->subject->createFromLtiMessagePayload($payload);
 
-        self::assertSame($username, $sessionToken->getUser()->getUsername());
+        self::assertSame($username, $sessionToken->getUserId());
         self::assertEmpty($sessionToken->getData());
     }
 
@@ -130,9 +127,9 @@ class SessionTokenCreatorTest extends KernelTestCase
         $sessionToken = $this->subject->createFromLtiMessagePayload($payload);
 
         self::assertSame(false, $sessionToken->getErrors()[0][0]);
-        self::assertSame('invalid_identity', $sessionToken->getErrors()[0][1]->asString());
+        self::assertSame('invalid_role', $sessionToken->getErrors()[0][1]->asString());
         self::assertSame(
-            sprintf('There is already a non LTI user with username `%s` and tenant `%s`', $username, $tenantId),
+            sprintf('Missing `https://purl.imsglobal.org/spec/lti/claim/custom` claim'),
             $sessionToken->getErrors()[0][2]
         );
     }
@@ -145,6 +142,7 @@ class SessionTokenCreatorTest extends KernelTestCase
                     LtiMessagePayloadInterface::CLAIM_LTI_CUSTOM => [
                         'param-1' => 'value-1',
                         'param-2' => 'value-2',
+                        self::SCORING_MODE_KEY => self::SCORING_MODE_VALUE,
                     ],
                 ],
             ],

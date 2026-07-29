@@ -13,11 +13,15 @@ class LtiLink
 {
     private string $url;
     private array $parameters;
+    private string $scorerId;
+    private bool $isReadOnly;
 
-    public function __construct(string $url, array $parameters)
+    public function __construct(string $url, array $parameters, string $scorerId, bool $isReadOnly)
     {
         $this->url = $url;
         $this->parameters = $parameters;
+        $this->scorerId = $scorerId;
+        $this->isReadOnly = $isReadOnly;
     }
 
     public function getUrl(): string
@@ -28,5 +32,15 @@ class LtiLink
     public function getParameters(): array
     {
         return $this->parameters;
+    }
+
+    public function getScorerId(): string
+    {
+        return $this->scorerId;
+    }
+
+    public function isReadOnly(): bool
+    {
+        return $this->isReadOnly;
     }
 }

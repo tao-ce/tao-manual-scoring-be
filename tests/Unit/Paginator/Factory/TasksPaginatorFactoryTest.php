@@ -10,8 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Unit\Paginator\Factory;
 
 use App\Domain\Collection\TaskCollection;
-use App\Domain\Entity\Enrollment;
-use App\Domain\Entity\ScoringProject;
+use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\Task;
 use App\Domain\ValueObject\Id\TaskId;
 use App\Paginator\Factory\TasksPaginatorFactory;
@@ -29,6 +28,7 @@ class TasksPaginatorFactoryTest extends TestCase
     private const TASK_2_ID = '2';
     private const TASK_3_ID = '3';
     private const NUMBER_OF_TASKS = 3;
+    private const IS_APPEAL = true;
 
     /** @var TaskRepository|MockObject */
     private $taskRepositoryMock;
@@ -53,11 +53,7 @@ class TasksPaginatorFactoryTest extends TestCase
         $reviewTask3Mock = $this->createReviewTaskMock(self::TASK_3_ID);
 
         $criteriaMock = $this->createMock(TaskListQueryCriteria::class);
-
-        $this->taskRepositoryMock
-            ->expects(self::once())
-            ->method('countByCriteria')
-            ->willReturn(self::NUMBER_OF_TASKS);
+        $criteriaMock->method('isScopeTest')->willReturn(false);
 
         $this->taskRepositoryMock
             ->expects(self::once())
@@ -69,29 +65,32 @@ class TasksPaginatorFactoryTest extends TestCase
             ]));
 
         $this->taskRepositoryMock
-            ->method('findLinkedTasks')
-            ->willReturnMap([
-                [
-                    $reviewTask1Mock,
-                    new TaskCollection([
-                        $this->createScoringTaskMock(self::TASK_3_ID),
-                    ]),
-                ],
-                [
-                    $reviewTask2Mock,
-                    new TaskCollection([
-                        $this->createScoringTaskMock(self::TASK_3_ID),
-                    ]),
-                ],
-                [
-                    $reviewTask3Mock,
-                    new TaskCollection([
-                        $this->createScoringTaskMock(self::TASK_3_ID),
-                    ]),
-                ],
-            ]);
+            ->expects(self::once())
+            ->method('countByCriteria')
+            ->willReturn(self::NUMBER_OF_TASKS);
 
-        $paginator = $this->subject->create($criteriaMock);
+        $this->taskRepositoryMock
+            ->method('findLinkedTasks')
+            ->with($reviewTask1Mock)
+            ->willReturn(new TaskCollection([
+                $this->createScoringTaskMock(self::TASK_1_ID),
+            ]));
+
+        $this->taskRepositoryMock
+            ->method('findLinkedTasks')
+            ->with($reviewTask2Mock)
+            ->willReturn(new TaskCollection([
+                $this->createScoringTaskMock(self::TASK_2_ID),
+            ]));
+
+        $this->taskRepositoryMock
+            ->method('findLinkedTasks')
+            ->with($reviewTask3Mock)
+            ->willReturn(new TaskCollection([
+                $this->createScoringTaskMock(self::TASK_3_ID),
+            ]));
+
+        $paginator = $this->subject->create($criteriaMock, self::IS_APPEAL);
 
         self::assertSame($criteriaMock, $paginator->getCriteria());
         self::assertSame(self::NUMBER_OF_TASKS, $paginator->getNumTotal());
@@ -105,18 +104,27 @@ class TasksPaginatorFactoryTest extends TestCase
 
     private function createScoringTaskMock(string $id): Task
     {
+        $itemAttemptMock = $this->createMock(ItemAttempt::class);
+
         $taskMock = $this->createMock(Task::class);
         $taskMock->method('getId')->willReturn(new TaskId($id));
         $taskMock->method('isScoring')->willReturn(true);
+        $taskMock->method('getTestAttempt')->willReturn(null);
+        $taskMock->method('getItemAttempt')->willReturn($itemAttemptMock);
 
         return $taskMock;
     }
 
     private function createReviewTaskMock(string $id): Task
     {
+        $itemAttemptMock = $this->createMock(ItemAttempt::class);
+
         $taskMock = $this->createMock(Task::class);
         $taskMock->method('getId')->willReturn(new TaskId($id));
         $taskMock->method('isReview')->willReturn(true);
+        $taskMock->method('getTestAttempt')->willReturn(null);
+        $taskMock->method('getItemAttempt')->willReturn($itemAttemptMock);
+
 
         return $taskMock;
     }

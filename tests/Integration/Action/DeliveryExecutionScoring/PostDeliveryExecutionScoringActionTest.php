@@ -1,0 +1,142 @@
+<?php
+
+// SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
+//
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+declare(strict_types=1);
+
+namespace App\Tests\Integration\Action\DeliveryExecutionScoring;
+
+use App\Domain\Entity\Task;
+use App\Domain\Entity\User;
+use App\Domain\ValueObject\TaskType;
+use App\Model\Delivery;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
+use App\Model\TaskScore\TaskScore;
+use App\Model\TaskScore\TaskScoreCollection;
+use App\Tests\Service\Entity\ItemAttemptCreator;
+use App\Tests\Service\Entity\ItemCreator;
+use App\Tests\Service\Entity\SessionTokenCreator;
+use App\Tests\Redis\RedisCallCollector;
+use App\Tests\Sql\SqlQueryCollector;
+use App\Tests\Traits\DatabaseTestingTrait;
+use App\Tests\Traits\HttpRequestTestingTrait;
+use App\Tests\Traits\JwtTestingTrait;
+use App\Tests\Traits\SqlCountingTrait;
+use DateTime;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
+use Symfony\Component\HttpFoundation\Response;
+
+final class PostDeliveryExecutionScoringActionTest extends WebTestCase
+{
+    use DatabaseTestingTrait;
+    use HttpRequestTestingTrait;
+    use JwtTestingTrait;
+    use SqlCountingTrait;
+
+    private ItemCreator $itemCreator;
+    private ItemAttemptCreator $itemAttemptCreator;
+    private SessionTokenCreator $sessionTokenCreator;
+
+    protected function setUp(): void
+    {
+        $this->client = self::createClient();
+        $this->setUpDatabase(self::$kernel);
+
+        $this->itemCreator = self::getContainer()->get(ItemCreator::class);
+        $this->itemAttemptCreator = self::getContainer()->get(ItemAttemptCreator::class);
+        $this->sessionTokenCreator = self::getContainer()->get(SessionTokenCreator::class);
+    }
+
+    /**
+     * @dataProvider taskCountsProvider
+     */
+    public function testPostDeliveryExecutionScoringReturnsCreatedWithNTasks(int $taskCount): void
+    {
+        $userId = 'lti-user';
+        $tenantId = 'tenant-1';
+        $this->testTenantId = $tenantId;
+        $deliveryExecutionId = 'delivery-exec-1';
+        $this->seedTasksForDeliveryExecution($userId, $tenantId, $deliveryExecutionId, $taskCount);
+
+        $user = new User($userId, [User::ROLE_LTI_USER]);
+        $response = $this->sendPostRequest(
+            '/api/v1/delivery-execution-scoring',
+            $user,
+            [
+                'deliveryExecutionId' => $deliveryExecutionId,
+                'notEnoughBasisForAssessment' => true,
+            ]
+        );
+
+        self::assertSame(Response::HTTP_CREATED, $response->getStatusCode());
+        $data = json_decode((string) $response->getContent(), true);
+        self::assertArrayHasKey('id', $data);
+        self::assertArrayHasKey('deliveryExecutionId', $data);
+        self::assertSame($deliveryExecutionId, $data['deliveryExecutionId']);
+    }
+
+    public function taskCountsProvider(): array
+    {
+        return [
+            '1 task' => [1],
+            '5 tasks' => [5],
+            '10 tasks' => [10],
+            '50 tasks' => [50],
+        ];
+    }
+
+    private function seedTasksForDeliveryExecution(
+        string $userId,
+        string $tenantId,
+        string $deliveryExecutionId,
+        int $count
+    ): void {
+        SqlQueryCollector::pause();
+        RedisCallCollector::pause();
+
+        $sessionToken = $this->sessionTokenCreator->create(
+            new User($userId, [User::ROLE_LTI_USER]),
+            ['tenantId' => $tenantId]
+        );
+
+        $delivery = new Delivery(
+            'delivery-1',
+            'test-title',
+            'test-qti-1',
+            new DateTime(),
+            $tenantId
+        );
+        $item = $this->itemCreator->createItem($delivery);
+        $itemAttempt = $this->itemAttemptCreator->createItemAttempt($item, $userId, $deliveryExecutionId);
+
+        for ($i = 0; $i < $count; $i++) {
+            $task = new Task(TaskType::scoring(), $userId, $sessionToken->getId()->asString());
+            $task->setItemAttempt($itemAttempt);
+            $task->setStatus(Task::STATUS_SCORED);
+            $task->setScoredAt(new \DateTimeImmutable());
+            $task->setTaskScores($this->buildTaskScores($i));
+            $this->entityManager->persist($task);
+        }
+        $this->entityManager->flush();
+
+        SqlQueryCollector::resume();
+        RedisCallCollector::resume();
+    }
+
+    private function buildTaskScores(int $index): TaskScoreCollection
+    {
+        $outcomeDeclaration = new OutcomeDeclaration(
+            sprintf('outcome-%d', $index),
+            sprintf('QTI-%d', $index),
+            0,
+            1
+        );
+        $taskScore = new TaskScore(sprintf('score-%d', $index), $outcomeDeclaration);
+        $taskScore->setValue(1);
+        $scores = new TaskScoreCollection();
+        $scores->add($taskScore);
+        return $scores;
+    }
+}

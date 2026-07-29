@@ -24,6 +24,8 @@ class PostDeliveryExecutionScoringRequestValidator extends AbstractRequestValida
     private const PARAM_SUSPICIOUS = 'suspicious';
     private const PARAM_NOTE = 'note';
     private const PARAM_SUSPICIOUS_NOTE = 'suspiciousNote';
+    private const PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT = 'notEnoughBasisForAssessment';
+    private const PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'notEnoughBasisForAssessmentNote';
 
     public function getDeliveryExecutionId(Request $request): ?string
     {
@@ -42,6 +44,16 @@ class PostDeliveryExecutionScoringRequestValidator extends AbstractRequestValida
     public function getSuspicious(Request $request): ?bool
     {
         return $this->getValidatedRequestParameter($request, self::PARAM_SUSPICIOUS, false);
+    }
+
+    public function getNotEnoughBasisForAssessment(Request $request): ?bool
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT, false);
+    }
+
+    public function getNotEnoughBasisForAssessmentNote(Request $request): ?string
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE);
     }
 
     protected function getRequestData(Request $request): array
@@ -68,6 +80,13 @@ class PostDeliveryExecutionScoringRequestValidator extends AbstractRequestValida
                 ]),
                 self::PARAM_SUSPICIOUS => new Optional([
                     new Type('bool'),
+                ]),
+                self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => new Optional([
+                    new Type('bool'),
+                ]),
+                self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE => new Optional([
+                    new Type('string'),
+                    new Length(['max' => 500]),
                 ]),
             ]),
         ];

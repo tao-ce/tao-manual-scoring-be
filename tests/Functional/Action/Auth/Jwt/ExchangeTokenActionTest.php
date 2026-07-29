@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2021 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2021-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -9,102 +9,88 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Action\Auth\Jwt;
 
-use App\Domain\Entity\SessionToken;
-use App\Lti\Payload\Processor\Exception\ValueObject\LtiPayloadProcessorErrorCode;
-use App\Repository\SessionTokenRepository;
+use App\Domain\Entity\User;
+use App\Tests\Fixtures\User\WorkflowUsersFixture;
+use App\Tests\Service\Entity\SessionTokenCreator;
+use App\Tests\Traits\DatabaseTestingTrait;
+use App\Tests\Traits\HttpRequestTestingTrait;
+use Symfony\Bundle\FrameworkBundle\Test\WebTestCase;
 use Symfony\Component\HttpFoundation\Response;
 
-class ExchangeTokenActionTest extends AbstractTokenActionTest
+final class ExchangeTokenActionTest extends WebTestCase
 {
-    public function testNoSessionToken(): void
+    use DatabaseTestingTrait;
+    use HttpRequestTestingTrait;
+
+    private SessionTokenCreator $sessionTokenCreator;
+
+    protected function setUp(): void
     {
-        $response = $this->sendExchangeTokenRequest();
-        $this->assertBadRequestError($response, '[sessionToken]: This value should not be blank.');
+        $this->client = self::createClient();
+        $this->setUpDatabase(self::$kernel);
+
+        $this->sessionTokenCreator = self::getContainer()->get(SessionTokenCreator::class);
+
+        $this->addFixture(WorkflowUsersFixture::class);
+        $this->executeFixtures();
     }
 
-    public function testSessionTokenNotFound(): void
+    public function testItReturnsSessionTokenData(): void
     {
-        $response = $this->sendExchangeTokenRequest('foo');
-        $this->assertNotFoundError($response, 'Session Token with ID `foo` does not exist');
-    }
-
-    public function testSuccess(): void
-    {
-        $user = $this->userCreator->createUser($this->tenant1, 'foo', 'bar');
-
-        $sessionToken = new SessionToken();
-        $sessionToken->setUser($user);
-        $sessionToken->setData($meta = ['foo', 'bar', 'baz']);
-
-        $this->entityManager->persist($sessionToken);
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+        $sessionToken = $this->sessionTokenCreator->create($user, ['custom_key' => 'custom_value']);
         $this->entityManager->flush();
 
-        $sessionTokenId = $sessionToken->getId()->asString();
-
-        $response = $this->sendExchangeTokenRequest($sessionTokenId);
-        self::assertEquals(Response::HTTP_OK, $response->getStatusCode());
-
-        $jsonBody = json_decode($response->getContent(), true);
-
-        self::assertArrayHasKey('_meta', $jsonBody);
-        self::assertEquals($meta, $jsonBody['_meta']);
-
-        self::assertNotNull(
-            self::getContainer()->get(SessionTokenRepository::class)->find($sessionTokenId),
-            'Session Token should not be removed after using'
+        $response = $this->sendExchangeTokenRequest(
+            $user,
+            ['sessionToken' => $sessionToken->getId()->asString()]
         );
+
+        self::assertSame(Response::HTTP_OK, $response->getStatusCode());
+
+        $payload = json_decode($response->getContent(), true);
+        self::assertArrayHasKey('_meta', $payload);
     }
 
-    public function testFailure(): void
+    public function testItReturnsNotFoundForNonExistentSessionToken(): void
     {
-        $user = $this->userCreator->createUser($this->tenant1, 'foo', 'bar');
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
 
-        $sessionToken = new SessionToken();
-        $sessionToken->setUser($user);
-        $sessionToken->setData($data = ['language' => 'foo-Bar']);
-        $sessionToken->appendError(
-            true,
-            LtiPayloadProcessorErrorCode::fromString($code = 'foo'),
-            $log = 'oof',
-            $logData = ['ids' => ['id-1', 'id-2']],
+        $response = $this->sendExchangeTokenRequest(
+            $user,
+            ['sessionToken' => 'non-existent-session-token-id']
         );
 
-        $this->entityManager->persist($sessionToken);
-        $this->entityManager->flush();
-
-        $sessionTokenId = $sessionToken->getId()->asString();
-
-        $response = $this->sendExchangeTokenRequest($sessionTokenId);
-        self::assertEquals(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
-
-        $jsonBody = json_decode($response->getContent(), true);
-        self::assertArrayHasKey('data', $jsonBody);
-        self::assertEquals($data, $jsonBody['data']);
-
-        self::assertArrayHasKey('error', $jsonBody);
-        self::assertArrayHasKey('recoverable', $jsonBody['error']);
-        self::assertTrue($jsonBody['error']['recoverable']);
-        self::assertArrayHasKey('code', $jsonBody['error']);
-        self::assertSame($code, $jsonBody['error']['code']);
-        self::assertArrayHasKey('log', $jsonBody['error']);
-        self::assertSame($log, $jsonBody['error']['log']);
-        self::assertArrayHasKey('error_data', $jsonBody['error']);
-        self::assertSame($logData, $jsonBody['error']['error_data']);
-
-        self::assertNotNull(
-            self::getContainer()->get(SessionTokenRepository::class)->find($sessionTokenId),
-            'Session Token should not be removed after using'
-        );
+        self::assertSame(Response::HTTP_NOT_FOUND, $response->getStatusCode());
     }
 
-    private function sendExchangeTokenRequest(string $sessionToken = null): Response
+    public function testItReturnsBadRequestForMissingSessionToken(): void
     {
-        $requestBody = [];
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
 
-        if ($sessionToken) {
-            $requestBody['sessionToken'] = $sessionToken;
-        }
+        $response = $this->sendExchangeTokenRequest($user, []);
 
-        return $this->sendPostRequest('/api/v1/auth/token/exchange', null, $requestBody);
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    }
+
+    public function testItReturnsBadRequestForInvalidSessionTokenType(): void
+    {
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+
+        $response = $this->sendExchangeTokenRequest(
+            $user,
+            ['sessionToken' => 12345]
+        );
+
+        self::assertSame(Response::HTTP_BAD_REQUEST, $response->getStatusCode());
+    }
+
+    private function sendExchangeTokenRequest(User $user, array $body): Response
+    {
+        return $this->sendPostRequest(
+            '/api/v1/auth/token/exchange',
+            $user,
+            $body
+        );
     }
 }

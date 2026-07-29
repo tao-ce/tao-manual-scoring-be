@@ -10,18 +10,21 @@ declare(strict_types=1);
 namespace App\Tests\Integration\Validator\Auth\Jwt;
 
 use App\Tests\Traits\HttpRequestTestingTrait;
-use App\Validator\Auth\Jwt\RefreshTokenRequestValidator;
+use App\Validator\Auth\Jwt\ExchangeTokenRequestValidator;
 use App\Validator\Exception\RequestValidationException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use App\Tests\Traits\SqlCountingTrait;
 
 class RefreshTokenRequestValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use HttpRequestTestingTrait;
 
-    private const VALID_TOKEN = 'someExampleOfValidRefreshToken';
+    private const VALID_TOKEN = 'someExampleOfValidSessionToken';
 
-    /** @var RefreshTokenRequestValidator */
+    /** @var ExchangeTokenRequestValidator */
     private $subject;
 
     protected function setUp(): void
@@ -29,25 +32,25 @@ class RefreshTokenRequestValidatorTest extends KernelTestCase
         static::bootKernel();
 
         $validator = static::getContainer()->get(ValidatorInterface::class);
-        $this->subject = new RefreshTokenRequestValidator($validator);
+        $this->subject = new ExchangeTokenRequestValidator($validator);
     }
 
     public function testValidationSuccess(): void
     {
         $request = $this->createPostRequestWithJsonBody([
-            'refreshToken' => self::VALID_TOKEN,
+            'sessionToken' => self::VALID_TOKEN,
         ]);
 
         $this->assertEquals(
             self::VALID_TOKEN,
-            $this->subject->getValidatedRequestParameter($request, 'refreshToken')
+            $this->subject->getValidatedRequestParameter($request, 'sessionToken')
         );
     }
 
     public function testItThrowsAnExceptionIfNoRefreshTokenInRequestBody(): void
     {
         $this->expectException(RequestValidationException::class);
-        $this->subject->getValidatedRequestParameter($this->createPostRequestWithJsonBody([]), 'refreshToken');
+        $this->subject->getValidatedRequestParameter($this->createPostRequestWithJsonBody([]), 'sessionToken');
     }
 
     /**
@@ -57,14 +60,14 @@ class RefreshTokenRequestValidatorTest extends KernelTestCase
     {
         $this->expectException(RequestValidationException::class);
         $this->expectExceptionMessage($message);
-        $request = $this->createPostRequestWithJsonBody(['refreshToken' => $value]);
-        $this->subject->getValidatedRequestParameter($request, 'refreshToken');
+        $request = $this->createPostRequestWithJsonBody(['sessionToken' => $value]);
+        $this->subject->getValidatedRequestParameter($request, 'sessionToken');
     }
 
     public function invalidTokensProvider(): array
     {
         return [
-            ['', '[refreshToken]: This value should not be blank.'],
+            ['', '[sessionToken]: This value should not be blank.'],
         ];
     }
 }

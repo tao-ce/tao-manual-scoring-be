@@ -11,7 +11,7 @@ namespace App\Tests\Unit\Repository\Query\Parameter;
 
 use App\Repository\Query\Parameter\ArrayParameter;
 
-final class ArrayParameterTest extends AbstractParameterTest
+final class ArrayParameterTest extends AbstractParameter
 {
     protected function getClassName(): string
     {

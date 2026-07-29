@@ -16,16 +16,19 @@ use Lcobucci\JWT\Signer\Key\InMemory;
 
 trait JwtTestingTrait
 {
-    protected function createJwtToken(User $user = null): string
+    protected function createJwtToken(?User $user = null, string $tenantId = 'tenant-1', array $roles = ['ROLE_LTI_USER', 'ROLE_SPM']): string
     {
         $configuration = Configuration::forSymmetricSigner(
             new Sha256(),
             InMemory::base64Encoded('mBC5v1sOKVvbdEitdSBenu59nfNfhwkedkJVNabosTw=')
         );
 
+        $userRoles = $user ? $user->getRoles() : [];
+        $effectiveRoles = !empty($userRoles) ? $userRoles : $roles;
+
         return $configuration->builder()
-            ->withClaim('tenant_id', $user ? $user->getTenantId() : 'tenant-1')
-            ->withClaim('roles', $user ? $user->getRoles() : ['ROLE_LTI_USER', 'ROLE_SPM'])
+            ->withClaim('tenant_id', $tenantId)
+            ->withClaim('roles', $effectiveRoles)
             ->relatedTo($user ? $user->getUsername() : 'username')
             ->issuedBy('issuer')
             ->getToken($configuration->signer(), $configuration->signingKey())

@@ -14,7 +14,6 @@ use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\User;
 use App\Domain\Entity\Task;
-use App\Domain\Exception\DeliveryExecutionScoringNotFoundException;
 use App\Repository\DeliveryExecutionScoringRepository;
 use App\Repository\SessionTokenRepository;
 use App\Service\TaskSubmission\TaskSubmissionCreator;
@@ -22,6 +21,7 @@ use OAT\Library\GraderMessengerBridge\Context\Exception\ContextInvalidArgumentEx
 use App\Gateway\Context\ScoreContextCollectionFactory;
 use App\Repository\TaskRepository;
 use App\Service\Task\Exception\TaskSubmitterException;
+use Carbon\Carbon;
 use OAT\Library\GraderMessengerBridge\Message\Command\SendScoresCommand;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Messenger\MessageBusInterface;
@@ -44,16 +44,18 @@ readonly class TaskSubmitter
     /**
      * @throws TaskSubmitterException
      */
-    public function submitTasksOfUserLti(User $user, string $taskType, string $tenantId): void
+    public function submitTasksOfUserLti(User $user, string $taskType, string $tenantId): TaskCollection
     {
         $tasks = $this->taskRepository->findAllToBeSubmittedUserLti($user, $taskType, $tenantId);
         $this->submitTasks($tasks, $tenantId, $user->getUsername());
+
+        return $tasks;
     }
 
     /**
      * @throws TaskSubmitterException
      */
-    public function submitTasksByDeliveryExecutionId (string $deliveryExecutionId, string $taskType = null): void
+    public function submitTasksByDeliveryExecutionId (string $deliveryExecutionId, ?string $taskType = null): void
     {
         $tasks = $this->taskRepository->findAllToBeSubmittedByDeliveryExecutionId($deliveryExecutionId, $taskType);
 
@@ -83,14 +85,14 @@ readonly class TaskSubmitter
         /* @var Task $task */
         foreach($tasks as $task) {
             if ($task->isReview()) {
-                $itemAttemptsForReviewTasks[] = $task->getItemAttempt()->getId();
+                $itemAttemptsForReviewTasks[] = $task->getItemAttemptId() ?? $task->getTestAttemptId();
             }
         }
 
         return $tasks->filter(function (Task $task) use ($itemAttemptsForReviewTasks) {
             return
                 $task->isReview() ||
-                ($task->isScoring() && !in_array($task->getItemAttempt()->getId(), $itemAttemptsForReviewTasks));
+                ($task->isScoring() && !in_array( $task->getItemAttemptId() ?? $task->getTestAttemptId(), $itemAttemptsForReviewTasks));
         });
     }
 
@@ -131,6 +133,8 @@ readonly class TaskSubmitter
     {
         $submittableTasks = $this->taskCollectionGetter->getSubmittableTasks($tasks);
         $groupedTasks = $this->groupByDeliveryExecutionId($submittableTasks);
+        $deliveryExecutionScoringMap = $this->preloadDeliveryExecutionScoringMap($groupedTasks, $userId);
+        $sessionToken = $this->getSessionTokenByUserIdAndTenantId($tenantId, $userId);
 
         /* @var $deliveryExecutionTasks TaskCollection */
         foreach ($groupedTasks as $deliveryExecutionId => $deliveryExecutionTasks) {
@@ -146,23 +150,39 @@ readonly class TaskSubmitter
 
             /* @var Task $task */
             $task = $deliveryExecutionTasks->first();
-            $deliveryExecutionScoring = $this->getDeliveryExecutionScoring($deliveryExecutionId, $userId);
+            $deliveryExecutionScoring = $this->getDeliveryExecutionScoring(
+                $deliveryExecutionScoringMap,
+                $deliveryExecutionId,
+                $task->isAppeal()
+            );
+
+            $hasNotEnoughBasisForAssessment = $deliveryExecutionScoring?->hasNotEnoughBasisForAssessment() ?? false;
+
+            $scoreContextCollection = $this->scoreContextCollectionFactory->create(
+                $deliveryExecutionTasks,
+                $hasNotEnoughBasisForAssessment
+            );
 
             try {
-                $sessionToken = $this->getSessionTokenByUserIdAndTenantId($tenantId, $userId);;
                 $this->messageBus->dispatch(
                     new SendScoresCommand(
                         $tenantId,
                         $userId,
                         $task->getType()->asString(),
-                        $task->getItemAttempt()->getItem()->getTaoDeliveryId(),
+                        $task->getTaoDeliveryId(),
                         $deliveryExecutionId,
-                        $task->getItemAttempt()->getAttempt(),
-                        $this->scoreContextCollectionFactory->create($deliveryExecutionTasks)->jsonSerialize(),
-                        suspicious: $deliveryExecutionScoring?->isSuspicious() ?? false,
-                        scoringStrategy: $sessionToken?->getScoringStrategy(),
-                        scoringStrategySettings: $sessionToken?->getScoringStrategySettings(),
-                        suspiciousNote: $deliveryExecutionScoring?->getSuspiciousNote(),
+                        $task->getAttempt(),
+                        $scoreContextCollection->jsonSerialize(),
+                        Carbon::instance($task->getCreatedAt()),
+                        $task->isReview(),
+                        $deliveryExecutionScoring?->isSuspicious() ?? false,
+                        $hasNotEnoughBasisForAssessment,
+                        $sessionToken?->isAppeal() ?? false,
+                        $sessionToken?->getScoringStrategy(),
+                        $sessionToken?->getScoringStrategySettings(),
+                        $deliveryExecutionScoring?->getSuspiciousNote(),
+                        $deliveryExecutionScoring?->getNotEnoughBasisForAssessmentNote(),
+                        $sessionToken?->isAdministrative() ?? false,
                     )
                 );
 
@@ -181,9 +201,14 @@ readonly class TaskSubmitter
     {
         $groupedTasks = [];
 
+        /* @var Task $task */
         foreach ($tasks->getValues() as $task) {
 
-            $deliveryExecutionId = $task->getItemAttempt()->getTaoDeliveryExecutionId();
+            $deliveryExecutionId = $task->getTaoDeliveryExecutionId();
+
+            if (!$deliveryExecutionId) {
+                continue;
+            }
 
             if (!isset($groupedTasks[$deliveryExecutionId])) {
                 $groupedTasks[$deliveryExecutionId] = new TaskCollection();
@@ -213,16 +238,50 @@ readonly class TaskSubmitter
         return $groupedTasks;
     }
 
-    private function getDeliveryExecutionScoring(string $taoDeliveryExecutionId, string $userId): ?DeliveryExecutionScoring
+    private function getDeliveryExecutionScoring(
+        array $deliveryExecutionScoringMap,
+        string $taoDeliveryExecutionId,
+        bool $appeal
+    ): ?DeliveryExecutionScoring {
+        $mapKey = $appeal ? 'appeal' : 'normal';
+        return $deliveryExecutionScoringMap[$mapKey][$taoDeliveryExecutionId] ?? null;
+    }
+
+    /**
+     * @return array<string, array<string, DeliveryExecutionScoring>>
+     */
+    private function preloadDeliveryExecutionScoringMap(array $groupedTasks, string $userId): array
     {
-        try {
-            return $this->deliveryExecutionScoringRepository->findByTaoDeliveryExecutionIdAndUserId(
-                $taoDeliveryExecutionId,
-                $userId
-            );
-        } catch (DeliveryExecutionScoringNotFoundException $exception) {
-            return null;
+        $idsByAppeal = [
+            'normal' => [],
+            'appeal' => [],
+        ];
+
+        foreach ($groupedTasks as $deliveryExecutionId => $deliveryExecutionTasks) {
+            $task = $deliveryExecutionTasks->first();
+            $mapKey = $task->isAppeal() ? 'appeal' : 'normal';
+            $idsByAppeal[$mapKey][] = $deliveryExecutionId;
         }
+
+        $map = [
+            'normal' => [],
+            'appeal' => [],
+        ];
+
+        foreach (['normal' => false, 'appeal' => true] as $mapKey => $appeal) {
+            if (empty($idsByAppeal[$mapKey])) {
+                continue;
+            }
+
+            $scorings = $this->deliveryExecutionScoringRepository
+                ->findByTaoDeliveryExecutionIdsAndUserId($idsByAppeal[$mapKey], $userId, $appeal);
+
+            foreach ($scorings as $scoring) {
+                $map[$mapKey][$scoring->getTaoDeliveryExecutionId()] = $scoring;
+            }
+        }
+
+        return $map;
     }
 
     private function getSessionTokenByUserIdAndTenantId(string $tenantId, string $userId): ?SessionToken

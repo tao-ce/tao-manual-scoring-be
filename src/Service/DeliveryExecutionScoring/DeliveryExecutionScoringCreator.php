@@ -33,12 +33,18 @@ readonly class DeliveryExecutionScoringCreator
         ?string $note,
         bool $suspicious,
         ?string $suspiciousNote,
-        string $tenantId
+        bool $notEnoughBasisForAssessment,
+        ?string $notEnoughBasisForAssessmentNote,
+        bool $appeal,
+        string $tenantId,
     ): DeliveryExecutionScoring
     {
         try {
 
-            $this->ensureDeliveryExecutionScoringDoesNotExist($taoDeliveryExecutionId, $userId);
+            $suspiciousNote = $this->normalizeEmptyStringToNull($suspiciousNote);
+            $notEnoughBasisForAssessmentNote = $this->normalizeEmptyStringToNull($notEnoughBasisForAssessmentNote);
+
+            $this->ensureDeliveryExecutionScoringDoesNotExist($taoDeliveryExecutionId, $userId, $appeal);
 
             $deliveryExecutionScoring = $this->deliveryExecutionScoringFactory->create(
                 $userId,
@@ -46,6 +52,9 @@ readonly class DeliveryExecutionScoringCreator
                 $note,
                 $suspicious,
                 $suspiciousNote,
+                $notEnoughBasisForAssessment,
+                $notEnoughBasisForAssessmentNote,
+                $appeal,
             );
             $this->deliveryExecutionScoringRepository->persist($deliveryExecutionScoring);
             $this->deliveryExecutionScoringRepository->flush();
@@ -79,14 +88,26 @@ readonly class DeliveryExecutionScoringCreator
     /**
      * @throws DeliveryExecutionScoringAlreadyExistsException
      */
-    private function ensureDeliveryExecutionScoringDoesNotExist(string $taoDeliveryExecutionId, string $userId): void
-    {
+    private function ensureDeliveryExecutionScoringDoesNotExist(
+        string $taoDeliveryExecutionId,
+        string $userId,
+        bool $appeal
+    ): void {
         try {
-            $this->deliveryExecutionScoringRepository->findByTaoDeliveryExecutionIdAndUserId($taoDeliveryExecutionId, $userId);
+            $this->deliveryExecutionScoringRepository->findByTaoDeliveryExecutionIdAndUserId(
+                $taoDeliveryExecutionId,
+                $userId,
+                $appeal
+            );
         } catch (DeliveryExecutionScoringNotFoundException $exception) {
             return;
         }
 
         throw DeliveryExecutionScoringAlreadyExistsException::fromAlreadyExists($taoDeliveryExecutionId, $userId);
+    }
+
+    private function normalizeEmptyStringToNull(?string $value): ?string
+    {
+        return (is_string($value) && trim($value) === '') ? null : $value;
     }
 }

@@ -11,7 +11,6 @@ namespace App\Tests\Fixtures\Item;
 
 use App\Domain\Entity\Item;
 use App\Tests\Fixtures\Delivery\DeliveriesFixture;
-use App\Tests\Fixtures\Enrollment\EnrollmentsFixture;
 use App\Tests\Fixtures\Fixture;
 use App\Tests\Traits\FixtureReferenceResolverTrait;
 use Doctrine\Common\DataFixtures\DependentFixtureInterface;
@@ -43,10 +42,10 @@ class ItemsFixture extends Fixture implements DependentFixtureInterface
 {
     use FixtureReferenceResolverTrait;
 
-    public const CATEGORY_1 = EnrollmentsFixture::ASSIGNMENT_CRITERION_1;
-    public const CATEGORY_2 = EnrollmentsFixture::ASSIGNMENT_CRITERION_2;
-    public const CATEGORY_3 = EnrollmentsFixture::ASSIGNMENT_CRITERION_3;
-    public const CATEGORY_4 = EnrollmentsFixture::ASSIGNMENT_CRITERION_4;
+    public const CATEGORY_1 = 'x-tao-scoring-assignmentCriterion_1';
+    public const CATEGORY_2 = 'x-tao-scoring-assignmentCriterion_2';
+    public const CATEGORY_3 = 'x-tao-scoring-assignmentCriterion_3';
+    public const CATEGORY_4 = 'x-tao-scoring-assignmentCriterion_4';
 
     // Tenant 1
 
@@ -125,7 +124,12 @@ class ItemsFixture extends Fixture implements DependentFixtureInterface
             $item = new Item(
                 self::getQtiIdentifierFromReference($itemReference),
                 self::getTitleFromReference($itemReference),
-                $delivery
+                $delivery->getTaoDeliveryId(),
+                $delivery->getTestTitle(),
+                $delivery->getTestQtiIdentifier(),
+                $delivery->getReceivedAt(),
+                $delivery->getTenantId(),
+                null
             );
 
             $this->setId($item, $itemReference);

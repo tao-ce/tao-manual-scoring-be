@@ -47,7 +47,40 @@ class ItemAttemptRepository extends AbstractRepository
         return (int)$queryBuilder->getQuery()->getSingleScalarResult();
     }
 
-    public function findAllBydIds(array $itemAttemptIds): ItemAttemptCollection
+    /**
+     * @param string[] $taoDeliveryIds
+     * @return array<string, int> Map of taoDeliveryId => count
+     */
+    public function countByUserAndDeliveries(User $user, array $taoDeliveryIds): array
+    {
+        if (empty($taoDeliveryIds)) {
+            return [];
+        }
+
+        $queryBuilder = $this->createQueryBuilder('ia');
+        $queryBuilder
+            ->select('i.taoDeliveryId AS deliveryId', 'COUNT(DISTINCT ia) AS cnt')
+            ->join('ia.tasks', 't', Join::WITH, 't.status != :statusCancelled AND t.sessionTokenId IS NOT NULL AND t.userId = :userId')
+            ->join('ia.item', 'i')
+            ->where('ia.current = :itemAttemptCurrent')
+            ->andWhere('i.taoDeliveryId IN (:taoDeliveryIds)')
+            ->setParameter('statusCancelled', Task::STATUS_CANCELLED)
+            ->setParameter('userId', $user->getUsername())
+            ->setParameter('itemAttemptCurrent', true)
+            ->setParameter('taoDeliveryIds', $taoDeliveryIds)
+            ->groupBy('i.taoDeliveryId');
+
+        $rows = $queryBuilder->getQuery()->getScalarResult();
+
+        $result = array_fill_keys($taoDeliveryIds, 0);
+        foreach ($rows as $row) {
+            $result[$row['deliveryId']] = (int) $row['cnt'];
+        }
+
+        return $result;
+    }
+
+    public function findAllByIds(array $itemAttemptIds): ItemAttemptCollection
     {
         $queryBuilder = $this->createQueryBuilder('ia')
             ->where('ia.id IN (:itemAttemptIds)')

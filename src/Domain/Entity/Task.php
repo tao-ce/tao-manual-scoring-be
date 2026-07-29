@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -25,12 +25,8 @@ class Task extends AbstractEntity
     public const STATUS_SUBMITTED = 'submitted';
     public const STATUS_SUBMITTING = 'submitting';
     public const STATUS_CANCELLED = 'cancelled';
-
-    public const SOURCE_LTI = 'lti';
     public const SOURCE_SCORING_VIOLATION = 'scoring_violation';
 
-    private readonly string $userId;
-    private ?string $sessionTokenId = null;
     private string $status = self::STATUS_UNSCORED;
     private readonly string $type;
     private ?string $source = null;
@@ -41,22 +37,21 @@ class Task extends AbstractEntity
     private bool $bookmarked = false;
     private int $orderNumber = 0;
     private array $highlights = [];
-    private readonly ItemAttempt $itemAttempt;
+    private ?ItemAttempt $itemAttempt;
+    private ?TestAttempt $testAttempt;
     private TaskScoreCollection $taskScores;
 
+
     public function __construct(
-        ItemAttempt $itemAttempt,
-        TaskType $type,
-        string $userId,
-        string $sessionTokenId,
+        private TaskType $taskType,
+        private readonly string $userId,
+        private ?string $sessionTokenId,
+        private readonly bool $appeal = false
     )
     {
-        $this->itemAttempt = $itemAttempt;
-        $this->type = $type->asString();
+        $this->type = $taskType->asString();
         $this->createdAt = Carbon::now();
         $this->taskScores = new TaskScoreCollection();
-        $this->userId = $userId;
-        $this->sessionTokenId = $sessionTokenId;
     }
 
     public function getId(): TaskId
@@ -66,12 +61,12 @@ class Task extends AbstractEntity
 
     public function getUserId(): string
     {
-        return $this->userId;
+        return isset($this->userId) ? $this->userId : '';
     }
 
     public function getSessionTokenId(): ?string
     {
-        return $this->sessionTokenId;
+        return isset($this->sessionTokenId) ? $this->sessionTokenId : null;
     }
 
     public function setSessionTokenId(?string $sessionTokenId): self
@@ -108,7 +103,7 @@ class Task extends AbstractEntity
         return $this->source;
     }
 
-    public function setSource(string $source = null): self
+    public function setSource(?string $source = null): self
     {
         $this->source = $source;
 
@@ -149,7 +144,7 @@ class Task extends AbstractEntity
         return $this->note;
     }
 
-    public function setNote(string $note = null): self
+    public function setNote(?string $note = null): self
     {
         $this->note = $note;
 
@@ -219,22 +214,102 @@ class Task extends AbstractEntity
         return $this->getTaskScores()->areAllOutcomeDeclarationScored();
     }
 
-
-    public function getItemAttempt(): ItemAttempt
+    public function getItemAttempt(): ?ItemAttempt
     {
+        if (!isset($this->itemAttempt)) {
+            $this->itemAttempt =  null;
+        }
+
         return $this->itemAttempt;
     }
 
-    public function getItem(): Item
+    public function getItemAttemptId(): ?string
     {
-        return $this->getItemAttempt()->getItem();
+        return $this->getItemAttempt()?->getId()->asString();
     }
 
-    public function getItemId(): string
+    public function setItemAttempt(ItemAttempt $itemAttempt): self
     {
-        return $this->getItem()->getQtiIdentifier();
+        $this->itemAttempt = $itemAttempt;
+
+        return $this;
     }
 
+    public function getTestAttempt(): ?TestAttempt
+    {
+        if (!isset($this->testAttempt)) {
+            $this->testAttempt = null;
+        }
+
+        return $this->testAttempt;
+    }
+
+    public function getTestAttemptId(): ?string
+    {
+        return $this->getTestAttempt()?->getId()->asString();
+    }
+
+    public function setTestAttempt(TestAttempt $testAttempt): self
+    {
+        $this->testAttempt = $testAttempt;
+
+        return $this;
+    }
+
+    public function getItem(): ?Item
+    {
+        return $this->getItemAttempt()?->getItem();
+    }
+
+    public function getItemId(): ?string
+    {
+        return $this->getItemAttempt()?->getItem()->getId()->asString();
+    }
+
+    public function getItemQtiId(): ?string
+    {
+        return $this->getItemAttempt()?->getItem()->getQtiIdentifier();
+    }
+
+    public function getTest(): ?Test
+    {
+        return $this->getTestAttempt()?->getTest();
+    }
+
+    public function getTestId(): ?string
+    {
+        return $this->getTestAttempt()?->getTest()->getId()->asString();
+    }
+
+    public function getTestQtiId(): ?string
+    {
+        return $this->getTestAttempt()?->getTest()->getTestQtiIdentifier();
+    }
+
+    public function getTenantId(): string
+    {
+        return $this->getItemAttempt()?->getItem()->getTenantId() ?? $this->getTestAttempt()->getTest()->getTenantId();
+    }
+
+    public function getTaoDeliveryExecutionId(): string
+    {
+        return $this->getItemAttempt()?->getTaoDeliveryExecutionId() ?? $this->getTestAttempt()->getTaoDeliveryExecutionId();
+    }
+
+    public function getTaoDeliveryId(): string
+    {
+        return $this->getItemAttempt()?->getItem()->getTaoDeliveryId() ?? $this->getTestAttempt()->getTest()->getTaoDeliveryId();
+    }
+
+    public function getTaoTestTakerId(): string
+    {
+        return $this->getItemAttempt()?->getTaoTestTakerId() ?? $this->getTestAttempt()->getTaoTestTakerId();
+    }
+
+    public function getAttempt(): int
+    {
+        return $this->getItemAttempt()?->getAttempt() ?? $this->getTestAttempt()->getAttempt();
+    }
     public static function getAvailableStatuses(): array
     {
         return [
@@ -254,6 +329,11 @@ class Task extends AbstractEntity
     public function isReview(): bool
     {
         return $this->getType()->equalsTo(TaskType::review());
+    }
+
+    public function isAppeal(): bool
+    {
+        return isset($this->appeal) && $this->appeal;
     }
 
     public function reset(): void

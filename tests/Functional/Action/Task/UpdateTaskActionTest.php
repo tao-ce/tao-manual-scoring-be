@@ -9,8 +9,8 @@ declare(strict_types=1);
 
 namespace App\Tests\Functional\Action\Task;
 
-use App\Domain\Entity\Item;
-use App\Domain\Entity\OutcomeDeclaration;
+use App\Domain\Entity\SessionToken;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Domain\ValueObject\Id\TaskId;
@@ -20,8 +20,7 @@ use App\Tests\Fixtures\OutcomeDeclaration\OutcomeDeclarationsFixture;
 use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\SystemUsersFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
+use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use App\Tests\Traits\ErrorResponseTestingTrait;
@@ -41,8 +40,7 @@ final class UpdateTaskActionTest extends WebTestCase
 
     private TaskCreator $taskCreator;
     private TaskRepository $taskRepository;
-    private EnrollmentCreator $enrollmentCreator;
-    private DeliveryToScoringProjectLinker $deliveryToScoringProjectLinker;
+    private SessionTokenCreator $sessionTokenCreator;
 
     protected function setUp(): void
     {
@@ -51,8 +49,7 @@ final class UpdateTaskActionTest extends WebTestCase
 
         $this->taskCreator = static::getContainer()->get(TaskCreator::class);
         $this->taskRepository = static::getContainer()->get(TaskRepository::class);
-        $this->enrollmentCreator = static::getContainer()->get(EnrollmentCreator::class);
-        $this->deliveryToScoringProjectLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
+        $this->sessionTokenCreator = static::getContainer()->get(SessionTokenCreator::class);
 
         $this->addFixture(SystemUsersFixture::class);
         $this->addFixture(WorkflowUsersFixture::class);
@@ -74,14 +71,11 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testUnauthorizedRequestsAreNotAllowed(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
-        $task = $this->taskCreator->createTask($itemAttempt, 'scoring', $enrollment);
 
-        $response = $this->sendUpdateTaskRequest($task->getId(), null, ['note' => 'some-note']);
+        $task = $this->taskCreator->createTask($itemAttempt, 'scoring');
+
+        $response = $this->sendPatchRequest(sprintf('/api/v1/tasks/%s', $task->getId()->asString()), null, ['note' => 'some-note'], false);
         $this->assertUnauthorizedError($response);
     }
 
@@ -103,13 +97,10 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testTaskNoteOfSubmittedTaskCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt, $enrollment);
+        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt);
 
         foreach ($submittedTasks as $i => $task) {
             $newNote = sprintf('some-new-note-%d', $i);
@@ -133,16 +124,12 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testTaskNoteOfTaskAssignedToOtherUserCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $enrollment2 = $this->enrollmentCreator->enrollUser($user2, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
         $tasksAssignedToOtherUser = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment2),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment2)
+            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
+            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
         );
 
         foreach ($tasksAssignedToOtherUser as $i => $task) {
@@ -193,13 +180,10 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testBookmarkedStateOfSubmittedTaskCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt, $enrollment);
+        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt);
 
         foreach ($submittedTasks as $i => $task) {
             $response = $this->sendUpdateTaskRequest($task->getId(), $user, ['bookmarked' => true]);
@@ -219,16 +203,12 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testBookmarkedStateOfTaskAssignedToOtherUserCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $enrollment2 = $this->enrollmentCreator->enrollUser($user2, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
         $tasksAssignedToOtherUser = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment2),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment2)
+            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
+            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
         );
 
         foreach ($tasksAssignedToOtherUser as $i => $task) {
@@ -274,16 +254,16 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testScoresOfSubmittedTasksCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
+        $sessionToken = $this->createSessionTokenForUser($user);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt, $enrollment);
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt);
 
-        foreach ($submittedTasks as $i => $task) {
-            $payload = $this->prepareUpdateScoresPayload($itemAttempt->getItem());
+        foreach ($submittedTasks as $task) {
+            $payload = $this->prepareUpdateScoresPayload($task);
             $response = $this->sendUpdateTaskRequest($task->getId(), $user, ['outcomeDeclarations' => $payload]);
             $this->assertForbiddenError(
                 $response,
@@ -301,20 +281,18 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testTaskScoresOfTasksBelongingToOtherUserCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
         $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $enrollment2 = $this->enrollmentCreator->enrollUser($user2, $scoringProject);
+        $this->createSessionTokenForUser($user1);
+        $sessionToken2 = $this->createSessionTokenForUser($user2);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $tasksAssignedToOtherUser = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment2),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment2)
-        );
+        $this->taskCreator->setTargetUser($user2);
+        $this->taskCreator->setSessionTokenId($sessionToken2->getId()->asString());
+        $tasksAssignedToOtherUser = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt);
 
-        foreach ($tasksAssignedToOtherUser as $i => $task) {
-            $payload = $this->prepareUpdateScoresPayload($itemAttempt->getItem());
+        foreach ($tasksAssignedToOtherUser as $task) {
+            $payload = $this->prepareUpdateScoresPayload($task);
             $response = $this->sendUpdateTaskRequest($task->getId(), $user1, ['outcomeDeclarations' => $payload]);
             $this->assertForbiddenError(
                 $response,
@@ -333,15 +311,15 @@ final class UpdateTaskActionTest extends WebTestCase
     public function testTaskScoresOfUnassignedTasksCannotBeUpdated(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+        $this->createSessionTokenForUser($user);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $unassignedTasks = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
-        );
+        $this->taskCreator->setTargetUser(null);
+        $this->taskCreator->setSessionTokenId(null);
+        $unassignedTasks = $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt);
 
-        foreach ($unassignedTasks as $i => $task) {
-            $payload = $this->prepareUpdateScoresPayload($itemAttempt->getItem());
+        foreach ($unassignedTasks as $task) {
+            $payload = $this->prepareUpdateScoresPayload($task);
             $response = $this->sendUpdateTaskRequest($task->getId(), $user, ['outcomeDeclarations' => $payload]);
             $this->assertForbiddenError(
                 $response,
@@ -360,13 +338,10 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testTaskHighlightsOfSubmittedTaskCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt, $enrollment);
+        $submittedTasks = $this->taskCreator->createRandomNumberOfSubmittedScoringTasks($itemAttempt);
 
         foreach ($submittedTasks as $i => $task) {
             $newHighlights = [['highlighted' => true, 'groupId' => $i]];
@@ -388,16 +363,12 @@ final class UpdateTaskActionTest extends WebTestCase
      */
     public function testTaskHighlightsOfTaskAssignedToOtherUserCannotBeUpdated(): void
     {
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
-
         $user1 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $user2 = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $enrollment2 = $this->enrollmentCreator->enrollUser($user2, $scoringProject);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
         $tasksAssignedToOtherUser = array_merge(
-            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt, $enrollment2),
-            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt, $enrollment2)
+            $this->taskCreator->createRandomNumberOfUnscoredScoringTasks($itemAttempt),
+            $this->taskCreator->createRandomNumberOfScoredScoringTasks($itemAttempt)
         );
 
         foreach ($tasksAssignedToOtherUser as $i => $task) {
@@ -442,35 +413,10 @@ final class UpdateTaskActionTest extends WebTestCase
         }
     }
 
-    /**
-     * @throws Exception
-     */
-    public function testWorkflowUserCannotAccessTaskIfScoringProjectIsInactive(): void
-    {
-        Carbon::setTestNow(Carbon::now()->addYears(3));
-
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_3_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_3_REF);
-        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D3_I1_ITEM_ATTEMPT_1_REF);
-
-        $this->deliveryToScoringProjectLinker->linkDelivery(
-            $itemAttempt->getItem()->getDelivery(),
-            $scoringProject
-        );
-
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
-        $task = $this->taskCreator->createTasks(1, $itemAttempt, 'scoring', $enrollment)[0];
-        $payload = $this->prepareUpdateScoresPayload($itemAttempt->getItem());
-
-        $response = $this->sendUpdateTaskRequest($task->getId(), $user, ['outcomeDeclarations' => $payload]);
-
-        $this->assertConflictError($response, 'The linked scoring project is inactive');
-    }
-
     private function assertTaskScoresAreEqual(Task $task1, Task $task2): void
     {
-        foreach ($task1->getScores() as $task1Score) {
-            foreach ($task2->getScores() as $task2Score) {
+        foreach ($task1->getTaskScores() as $task1Score) {
+            foreach ($task2->getTaskScores() as $task2Score) {
                 if ($task2Score->getId() === $task1Score->getId()) {
                     self::assertSame($task2Score->getValue(), $task1Score->getValue());
                     continue 2;
@@ -478,8 +424,8 @@ final class UpdateTaskActionTest extends WebTestCase
             }
             self::fail(
                 sprintf(
-                    'Task with ID %s of task %s was not updated',
-                    $task1Score->getId()->asString(),
+                    'TaskScore with ID %s of task %s was not found in the other task',
+                    $task1Score->getId(),
                     $task1->getId()->asString()
                 )
             );
@@ -489,20 +435,26 @@ final class UpdateTaskActionTest extends WebTestCase
     /**
      * @throws Exception
      */
-    private function prepareUpdateScoresPayload(Item $item): array
+    private function prepareUpdateScoresPayload(Task $task): array
     {
-        return array_map(
-            static function (OutcomeDeclaration $outcomeDeclaration) {
-                return [
-                    'id' => $outcomeDeclaration->getQtiIdentifier(),
-                    'value' => random_int(
-                        $outcomeDeclaration->getMinimumValue(),
-                        $outcomeDeclaration->getMaximumValue()
-                    ),
-                ];
-            },
-            $item->getOutcomeDeclarations()->toArray()
-        );
+        $payloads = [];
+        $item = $task->getItemAttempt()->getItem();
+
+        foreach ($item->getOutcomeDeclarations() as $outcomeDeclaration) {
+            $taskScore = $task->getScoreByOutcomeDeclaration($outcomeDeclaration);
+
+            $payloads[] = [
+                'taskScoreId' => $taskScore?->getId(),
+                'outcomeDeclarationId' => $outcomeDeclaration->getId(),
+                'qtiIdentifier' => $outcomeDeclaration->getQtiIdentifier(),
+                'value' => random_int(
+                    $outcomeDeclaration->getMinimumValue(),
+                    $outcomeDeclaration->getMaximumValue()
+                ),
+            ];
+        }
+
+        return $payloads;
     }
 
     private function assertResponseContainsTaskData(Response $response, Task $task): void
@@ -538,8 +490,13 @@ final class UpdateTaskActionTest extends WebTestCase
         self::assertIsArray($taskData['ltiItemPreviewerLink']);
     }
 
-    private function sendUpdateTaskRequest(TaskId $taskId, User $user = null, array $payload = []): Response
+    private function sendUpdateTaskRequest(TaskId $taskId, ?User $user = null, array $payload = []): Response
     {
         return $this->sendPatchRequest(sprintf('/api/v1/tasks/%s', $taskId->asString()), $user, $payload);
+    }
+
+    private function createSessionTokenForUser(User $user, string $tenantId = 'tenant-1'): SessionToken
+    {
+        return $this->sessionTokenCreator->create($user, ['tenantId' => $tenantId]);
     }
 }

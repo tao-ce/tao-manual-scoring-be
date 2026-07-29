@@ -18,6 +18,7 @@ final class DeliveryExecutionScoringTest extends TestCase
     private const DELIVERY_EXECUTION_ID = 'delivery_execution_id';
     private const NOTE = 'note';
     private const SUSPICIOUS_NOTE = 'suspicious_note';
+    private const NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'not_enough_basis_for_assessment_note';
     private DeliveryExecutionScoring $subject;
 
     protected function setUp(): void
@@ -27,7 +28,9 @@ final class DeliveryExecutionScoringTest extends TestCase
             self::DELIVERY_EXECUTION_ID,
             self::NOTE,
             true,
-            self::SUSPICIOUS_NOTE
+            self::SUSPICIOUS_NOTE,
+            true,
+            self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE
         );
     }
 
@@ -59,5 +62,19 @@ final class DeliveryExecutionScoringTest extends TestCase
         $this->assertSame(self::SUSPICIOUS_NOTE, $this->subject->getSuspiciousNote());
         $this->subject->setSuspiciousNote(null);
         $this->assertNull($this->subject->getSuspiciousNote());
+    }
+
+    public function testIsNotEnoughBasisForAssessment(): void
+    {
+        $this->assertTrue($this->subject->hasNotEnoughBasisForAssessment());
+        $this->subject->setNotEnoughBasisForAssessment(false);
+        $this->assertFalse($this->subject->hasNotEnoughBasisForAssessment());
+    }
+
+    public function testIsNotEnoughBasisForAssessmentNote(): void
+    {
+        $this->assertSame(self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE, $this->subject->getNotEnoughBasisForAssessmentNote());
+        $this->subject->setNotEnoughBasisForAssessmentNote(null);
+        $this->assertNull($this->subject->getNotEnoughBasisForAssessmentNote());
     }
 }

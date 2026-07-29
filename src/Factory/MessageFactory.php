@@ -16,8 +16,8 @@ class MessageFactory
 {
     public function create(
         object $message,
-        string $parentCorrelationId = null,
-        string $rootCorrelationId = null
+        ?string $parentCorrelationId = null,
+        ?string $rootCorrelationId = null
     ): Envelope {
         return (new Envelope($message))
             ->with(new CorrelationIdsStamp($parentCorrelationId, $rootCorrelationId));

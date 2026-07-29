@@ -5,88 +5,88 @@
   "license": "AGPL-3.0-only OR LicenseRef-TAO-Commercial-License",
   "repositories": [
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-correlation-ids"
+      "type": "git",
+      "url": "git@github.com:oat-sa/bundle-correlation-ids.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-grader-messenger-bridge"
+      "type": "git",
+      "url": "git@github.com:oat-sa/bundle-grader-messenger-bridge.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-health-check"
+      "type": "git",
+      "url": "git@github.com:oat-sa/bundle-health-check.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-oauth2"
+      "type": "git",
+      "url": "git@github.com:oat-sa/bundle-oauth2.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/bundle-scoring-engine"
+      "type": "git",
+      "url": "git@github.com:oat-sa/bundle-scoring-engine.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-http-client"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-correlation-ids-http-client.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-messenger"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-correlation-ids-messenger.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-correlation-ids-monolog"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-correlation-ids-monolog.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-grader-messenger-bridge"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-grader-messenger-bridge.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-health-check"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-health-check.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-oauth2-tenant-management"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-oauth2-tenant-management.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-tenant-management"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-tenant-management.git"
     },
     {
-      "type": "vcs",
-      "url": "https://github.com/oat-sa/lib-qti-package-compilation"
+      "type": "git",
+      "url": "git@github.com:oat-sa/lib-qti-package-compilation.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-health-check-cache.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-health-check-google-pub-sub.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-em-php-client.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-em-php-lti-client.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-em-php-lti-events.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/lib-em-php-proto.git"
     },
     {
-      "type": "vcs",
+      "type": "git",
       "url": "git@github.com:oat-sa/bundle-em-client.git"
     }
   ],
   "require": {
-    "php": "^8.0",
+    "php": "^8.2",
     "ext-ctype": "*",
     "ext-fileinfo": "*",
     "ext-iconv": "*",
@@ -98,6 +98,9 @@
     "doctrine/doctrine-migrations-bundle": "^3.2",
     "doctrine/orm": "2.16.3",
     "elasticsearch/elasticsearch": "^8.17",
+    "google/gax": "2.x-dev as 1.99.0",
+    "google/grpc-gcp": "^0.4",
+    "google/protobuf": "^4.33.6",
     "kamermans/guzzle-oauth2-subscriber": "^1.0",
     "lcobucci/jwt": "^4.3",
     "league/flysystem-aws-s3-v3": "^3.3",
@@ -106,22 +109,22 @@
     "nesbot/carbon": "^2.28",
     "oat-sa/bundle-correlation-ids": "^0.5.0",
     "oat-sa/bundle-em-client": "^3.0.10",
-    "oat-sa/bundle-grader-messenger-bridge": "^3.0",
+    "oat-sa/bundle-grader-messenger-bridge": "^4.1",
     "oat-sa/bundle-health-check": "^2.1",
     "oat-sa/bundle-lti1p3": "^8.0.0",
     "oat-sa/bundle-scoring-engine": "^0.4.0",
-    "oat-sa/lib-correlation-ids-guzzle": "^0.3.0",
+    "oat-sa/lib-correlation-ids-guzzle": "^0.4.0",
     "oat-sa/lib-correlation-ids-http-client": "^0.3.0",
     "oat-sa/lib-correlation-ids-messenger": "^0.3.0",
     "oat-sa/lib-correlation-ids-monolog": "^0.3.0",
     "oat-sa/lib-em-php-client": "^3.0",
     "oat-sa/lib-em-php-lti-client": "^3.0",
     "oat-sa/lib-em-php-lti-events": "3.0",
-    "oat-sa/lib-grader-messenger-bridge": "^3.1",
+    "oat-sa/lib-grader-messenger-bridge": "^5.4.0",
     "petitpress/gps-messenger-bundle": "^1.4",
     "phpdocumentor/reflection-docblock": "^5.3",
     "phpstan/phpdoc-parser": "^1.2",
-    "ramsey/uuid": "^3.9",
+    "ramsey/uuid": "^4.0",
     "robinvdvleuten/ulid": "^5.0",
     "symfony/amazon-sqs-messenger": "~6.4.0",
     "symfony/console": "~6.4.0",
@@ -149,11 +152,12 @@
     "doctrine/doctrine-fixtures-bundle": "^3.4",
     "phpstan/phpstan": "2.0.x-dev",
     "phpunit/phpunit": "^9.0",
+    "roave/security-advisories": "dev-latest",
     "symfony/browser-kit": "~6.4.0",
     "symfony/css-selector": "~6.4.0",
     "symfony/debug-bundle": "~6.4.0",
     "symfony/phpunit-bridge": "^6.0",
-    "vimeo/psalm": "5.x-dev",
+    "vimeo/psalm": "^6.0",
     "zoltanka/bypass-readonly": "dev-master"
   },
   "config": {
@@ -167,7 +171,10 @@
       "php-http/discovery": false
     },
     "sort-packages": true,
-    "optimize-autoloader": true
+    "optimize-autoloader": true,
+    "platform": {
+      "ext-protobuf": "4.31.0"
+    }
   },
   "autoload": {
     "psr-4": {

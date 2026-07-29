@@ -19,6 +19,10 @@ class TenantConfigurationProvider
 {
     public const PARAM_IS_SUGGESTED_SCORING_ENABLED = 'isSuggestedScoringEnabled';
     public const PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED = 'isMarkAsSuspiciousForCheatingEnabled';
+    public const PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT = 'isMarkAsNotEnoughBasisForAssessment';
+    public const PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED = 'is_item_review_marking_symbols_enabled';
+    public const PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED = 'is_item_review_highlighter_enabled';
+    public const PARAM_IS_ACTIVITY_LOG_ENABLED = 'is_activity_log_enabled';
     private const PARAM_TENANT_TYPE = 'tenantType';
     private const PARAM_USERPILOT = 'userpilot';
     private const PARAM_COOKIE_POLICY = 'cookiePolicy';
@@ -33,6 +37,10 @@ class TenantConfigurationProvider
     #[ArrayShape([
         self::PARAM_IS_SUGGESTED_SCORING_ENABLED => "bool",
         self::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED => "bool",
+        self::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => "bool",
+        self::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED => "bool",
+        self::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED => "bool",
+        self::PARAM_IS_ACTIVITY_LOG_ENABLED => "bool",
         self::PARAM_TENANT_TYPE => "string",
         self::PARAM_USERPILOT => "array",
         self::PARAM_COOKIE_POLICY => "array",
@@ -67,6 +75,22 @@ class TenantConfigurationProvider
             ),
             self::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED => filter_var(
                 $this->getFlag($tenantId, self::PARAM_IS_MARK_AS_SUSPICIOUS_FOR_CHEATING_ENABLED, false),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            self::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => filter_var(
+                $this->getFlag($tenantId, self::PARAM_IS_MARK_AS_NOT_ENOUGH_BASIS_FOR_ASSESSMENT, false),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            self::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED => filter_var(
+                $this->getFlag($tenantId, self::PARAM_IS_ITEM_REVIEW_MARKING_SYMBOLS_ENABLED, false),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            self::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED => filter_var(
+                $this->getFlag($tenantId, self::PARAM_IS_ITEM_REVIEW_HIGHLIGHTER_ENABLED, false),
+                FILTER_VALIDATE_BOOLEAN
+            ),
+            self::PARAM_IS_ACTIVITY_LOG_ENABLED => filter_var(
+                $this->getFlag($tenantId, self::PARAM_IS_ACTIVITY_LOG_ENABLED, false),
                 FILTER_VALIDATE_BOOLEAN
             ),
             self::PARAM_TENANT_TYPE => $this->configurationRepository->find(

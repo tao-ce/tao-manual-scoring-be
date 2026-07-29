@@ -16,9 +16,12 @@ use App\Tests\Fixtures\User\WorkflowUsersFixture;
 use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use App\Tests\Traits\SqlCountingTrait;
 
 class SessionTokenRepositoryTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use DatabaseTestingTrait;
 
     /** @var SessionTokenCreator */
@@ -60,21 +63,19 @@ class SessionTokenRepositoryTest extends KernelTestCase
     public function testFindByUserThrowsException(): void
     {
         $this->expectException(SessionTokenNotFoundException::class);
-        $this->expectExceptionMessage('Session Token for User with ID `t1-user-1` does not exist');
+        $this->expectExceptionMessage('Session Token for User with name `t1-user-1` does not exist');
 
-        $this->subject->findByUser(
-            $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF)
-        );
+        $this->subject->findSessionTokenByUserIdAndTenantId('t1-user-1', 'tenant-1');
     }
 
     public function testFindByUser(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $sessionToken = $this->sessionTokenCreator->create($user, null);
+        $sessionToken = $this->sessionTokenCreator->create($user, ['tenantId' => 'tenant-1']);
 
         self::assertSame(
             $sessionToken,
-            $this->subject->findByUser($user)
+            $this->subject->findSessionTokenByUserIdAndTenantId($user->getUsername(), 'tenant-1')
         );
     }
 
@@ -88,8 +89,25 @@ class SessionTokenRepositoryTest extends KernelTestCase
             $sessionTokens[$i] = $this->sessionTokenCreator->create($user, ['i' => $i]);
         }
 
-        self::assertEquals($count, $this->subject->count(['user' => $user]));
-        $this->subject->deleteAllTokensFromUserExcept($user, ($sessionTokens[$count - 1])->getId());
-        self::assertEquals(1, $this->subject->count(['user' => $user]));
+        self::assertEquals($count, $this->subject->count(['userId' => $user->getUsername()]));
+        $this->subject->deleteAllTokensFromUserExcept($user->getUsername(), $sessionTokens[$count - 1]);
+        self::assertEquals(1, $this->subject->count(['userId' => $user->getUsername()]));
+    }
+
+    public function testDeleteAllTokensFromUserExceptPreservesOtherTenants(): void
+    {
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+
+        $tenant1Token1 = $this->sessionTokenCreator->create($user, ['tenantId' => 'tenant-1']);
+        $tenant1Token2 = $this->sessionTokenCreator->create($user, ['tenantId' => 'tenant-1']);
+        $tenant2Token = $this->sessionTokenCreator->create($user, ['tenantId' => 'tenant-2']);
+
+        self::assertEquals(3, $this->subject->count(['userId' => $user->getUsername()]));
+
+        $this->subject->deleteAllTokensFromUserExcept($user->getUsername(), $tenant1Token2);
+
+        self::assertEquals(2, $this->subject->count(['userId' => $user->getUsername()]));
+        self::assertEquals(1, $this->subject->count(['userId' => $user->getUsername(), 'tenantId' => 'tenant-1']));
+        self::assertEquals(1, $this->subject->count(['userId' => $user->getUsername(), 'tenantId' => 'tenant-2']));
     }
 }

@@ -27,6 +27,9 @@ class UpdateDeliveryExecutionScoringRequestValidator extends AbstractRequestVali
     private const PARAM_SUSPICIOUS = 'suspicious';
     private const PARAM_NOTE = 'note';
     private const PARAM_SUSPICIOUS_NOTE = 'suspiciousNote';
+    private const PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT = 'notEnoughBasisForAssessment';
+    private const PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'notEnoughBasisForAssessmentNote';
+    private const PARAM_APPEAL = 'appeal';
 
     public function getNote(Request $request, ?string $default): ?string
     {
@@ -41,6 +44,21 @@ class UpdateDeliveryExecutionScoringRequestValidator extends AbstractRequestVali
     public function getSuspicious(Request $request, ?bool $default): ?bool
     {
         return $this->getValidatedRequestParameter($request, self::PARAM_SUSPICIOUS, $default);
+    }
+
+    public function getNotEnoughBasisForAssessment(Request $request, ?bool $default): ?bool
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT, $default);
+    }
+
+    public function getNotEnoughBasisForAssessmentNote(Request $request, ?string $default): ?string
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE, $default);
+    }
+
+    public function getAppeal(Request $request, ?bool $default): ?bool
+    {
+        return $this->getValidatedRequestParameter($request, self::PARAM_APPEAL, $default);
     }
 
     protected function getRequestData(Request $request): array
@@ -62,6 +80,16 @@ class UpdateDeliveryExecutionScoringRequestValidator extends AbstractRequestVali
                     new Length(['max' => 500]),
                 ]),
                 self::PARAM_SUSPICIOUS => new Optional([
+                    new Type('bool'),
+                ]),
+                self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT => new Optional([
+                    new Type('bool'),
+                ]),
+                self::PARAM_NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE => new Optional([
+                    new Type('string'),
+                    new Length(['max' => 500]),
+                ]),
+                self::PARAM_APPEAL => new Optional([
                     new Type('bool'),
                 ]),
             ]),

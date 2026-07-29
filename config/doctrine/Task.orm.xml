@@ -39,7 +39,19 @@ SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
                 <option name="default">[]</option>
             </options>
         </field>
+        <field name="appeal" type="boolean">
+            <options>
+                <option name="default">false</option>
+            </options>
+        </field>
         <many-to-one field="itemAttempt" target-entity="App\Domain\Entity\ItemAttempt" inversed-by="tasks" fetch="EAGER">
+            <join-column name="item_attempt_id" referenced-column-name="id" nullable="true"/>
+            <cascade>
+                <cascade-persist/>
+            </cascade>
+        </many-to-one>
+        <many-to-one field="testAttempt" target-entity="App\Domain\Entity\TestAttempt" inversed-by="tasks" fetch="EAGER">
+            <join-column name="test_attempt_id" referenced-column-name="id" nullable="true"/>
             <cascade>
                 <cascade-persist/>
             </cascade>

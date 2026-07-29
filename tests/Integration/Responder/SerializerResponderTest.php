@@ -16,9 +16,12 @@ use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
+use App\Tests\Traits\SqlCountingTrait;
 
 class SerializerResponderTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     public function testCreateJsonResponse(): void
     {
         $data = ['some' => 'data'];

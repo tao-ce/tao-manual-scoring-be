@@ -19,7 +19,7 @@ class CancelledTaskNormalizer implements NormalizerInterface
     /** @param CancelledTaskResponse $response */
     public function normalize(
         $response,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
 
@@ -41,7 +41,7 @@ class CancelledTaskNormalizer implements NormalizerInterface
         ];
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof CancelledTaskResponse;
     }
@@ -50,7 +50,7 @@ class CancelledTaskNormalizer implements NormalizerInterface
         return  [
             'id' => $task->getId()->asString(),
             //TODO: refactor key name together with frontend to be internalItemId instead of deliveryId
-            'deliveryId' => $task->getItem()->getId()->asString(),
+            'deliveryId' => $task->getItem() ? $task->getItemId() : $task->getTestId(),
             'status' => $task->getStatus()
         ];
     }

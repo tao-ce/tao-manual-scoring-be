@@ -15,6 +15,24 @@ use ReflectionException;
 
 abstract class Fixture extends ParentFixture
 {
+    /** @var array<string, object> */
+    private static array $localReferences = [];
+
+    public static function clearLocalReferences(): void
+    {
+        self::$localReferences = [];
+    }
+
+    public static function getLocalReference(string $name): ?object
+    {
+        return self::$localReferences[$name] ?? null;
+    }
+
+    protected function setLocalReference(string $name, object $reference): void
+    {
+        self::$localReferences[$name] = $reference;
+    }
+
     /**
      * @throws ReflectionException
      */
@@ -22,9 +40,23 @@ abstract class Fixture extends ParentFixture
     {
         $reflector = new ReflectionClass($delivery);
 
+        if (!$reflector->hasProperty('id')) {
+            return;
+        }
+
         $idProperty = $reflector->getProperty('id');
         /** @noinspection PhpExpressionResultUnusedInspection */
         $idProperty->setAccessible(true);
         $idProperty->setValue($delivery, $id);
+    }
+
+    public function getReference(string $name, string $class): object
+    {
+        $local = self::getLocalReference($name);
+        if ($local !== null) {
+            return $local;
+        }
+
+        return parent::getReference($name, $class);
     }
 }

@@ -20,9 +20,12 @@ use Symfony\Component\HttpKernel\Debug\TraceableEventDispatcher;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
+use App\Tests\Traits\SqlCountingTrait;
 
 class RequestSubscriberTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     /** @var TraceableEventDispatcher */
     private $dispatcher;
 
@@ -53,8 +56,8 @@ class RequestSubscriberTest extends KernelTestCase
 
         $testHandler = $this->getTestHandler();
 
-        self::assertTrue($testHandler->hasDebugThatContains('POST http://localhost/api/v1/auth/token/create'));
-        self::assertTrue($testHandler->hasDebugThatContains('"password":"~hidden~"'));
+        self::assertTrue($testHandler->hasDebugThatContains('POST http://localhost/api/v1/auth/token/exchange'));
+        self::assertTrue($testHandler->hasDebugThatContains('"sessionToken":"~hidden~"'));
     }
 
     public function testLogResponse(): void
@@ -74,13 +77,13 @@ class RequestSubscriberTest extends KernelTestCase
     private function getRequest(): Request
     {
         return Request::create(
-            '/api/v1/auth/token/create',
+            '/api/v1/auth/token/exchange',
             'POST',
             [],
             [],
             [],
             [],
-            '{"tenantId": "construct-1", "username": "spm_1", "password": "qazqaz"}'
+            '{"sessionToken": "token-to-mask"}'
         );
     }
 

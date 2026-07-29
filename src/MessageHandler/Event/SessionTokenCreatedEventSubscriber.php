@@ -54,7 +54,7 @@ final readonly class SessionTokenCreatedEventSubscriber implements MessageSubscr
         }
 
         $this->sessionTokenRepository
-            ->deleteAllTokensFromUserExcept($userId, $sessionToken->getId());
+            ->deleteAllTokensFromUserExcept($userId, $sessionToken);
 
         $this->taskRepository
             ->unassignAllFromTheUser($userId);

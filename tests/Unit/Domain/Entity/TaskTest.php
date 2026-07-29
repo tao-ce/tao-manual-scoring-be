@@ -25,9 +25,9 @@ use PHPUnit\Framework\TestCase;
 
 class TaskTest extends TestCase
 {
-    private const TENANT_ID = 'tenant-1';
     private const ITEM_QTI_IDENTIFIER = 'qtiIdentifier';
     private const ITEM_CATEGORY = 'category-1';
+    private const IS_APPEAL = true;
 
     private DateTimeInterface $testNow;
     private Item $itemMock;
@@ -54,11 +54,13 @@ class TaskTest extends TestCase
         $this->outcomeDeclaration = new OutcomeDeclaration('id', 'qtiIdentifier', 0, 10);
 
         $this->subject = new Task(
-            $this->itemAttemptMock,
             TaskType::fromString('scoring'),
             $this->userId,
-            $this->sessionTokenId
+            $this->sessionTokenId,
+            self::IS_APPEAL
         );
+
+        $this->subject->setItemAttempt($this->itemAttemptMock);
     }
 
     public function testGetId(): void
@@ -186,9 +188,9 @@ class TaskTest extends TestCase
         self::assertSame($this->itemMock, $this->subject->getItem());
     }
 
-    public function testGetItemId(): void
+    public function testGetItemQtiId(): void
     {
-        self::assertSame(self::ITEM_QTI_IDENTIFIER, $this->subject->getItemId());
+        self::assertSame(self::ITEM_QTI_IDENTIFIER, $this->subject->getItemQtiId());
     }
 
     public function testNewTaskThrowsExceptionWithInvalidType(): void
@@ -196,7 +198,7 @@ class TaskTest extends TestCase
         $this->expectException(TaskTypeException::class);
         $this->expectExceptionMessage('Task type `xxx` is invalid');
 
-        new Task($this->itemAttemptMock, TaskType::fromString('xxx'), $this->userId, $this->sessionTokenId);
+        new Task(TaskType::fromString('xxx'), $this->userId, $this->sessionTokenId);
     }
 
     /**
@@ -204,7 +206,7 @@ class TaskTest extends TestCase
      */
     public function testIsForScoring(string $taskType, bool $expectedResult): void
     {
-        $task = new Task($this->itemAttemptMock, TaskType::fromString($taskType), $this->userId, $this->sessionTokenId);
+        $task = new Task(TaskType::fromString($taskType), $this->userId, $this->sessionTokenId, self::IS_APPEAL);
 
         self::assertSame($expectedResult, $task->isScoring());
     }
@@ -222,7 +224,7 @@ class TaskTest extends TestCase
      */
     public function testIsForReview(string $taskType, bool $expectedResult): void
     {
-        $task = new Task($this->itemAttemptMock, TaskType::fromString($taskType), $this->userId, $this->sessionTokenId);
+        $task = new Task(TaskType::fromString($taskType), $this->userId, $this->sessionTokenId, self::IS_APPEAL);
 
         self::assertSame($expectedResult, $task->isReview());
     }
@@ -253,5 +255,14 @@ class TaskTest extends TestCase
         self::assertFalse($this->subject->isBookmarked());
         self::assertEquals([], $this->subject->getHighlights());
         self::assertSame('unscored', $this->subject->getStatus());
+    }
+
+    public function testGettersReturnSafeDefaultsWhenConstructorPromotedPropertiesAreNotInitialized(): void
+    {
+        $task = (new \ReflectionClass(Task::class))->newInstanceWithoutConstructor();
+
+        self::assertSame('', $task->getUserId());
+        self::assertNull($task->getSessionTokenId());
+        self::assertFalse($task->isAppeal());
     }
 }

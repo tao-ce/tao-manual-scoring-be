@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2021-2022 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2021-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -9,129 +9,105 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\MessageHandler\Event;
 
-use App\Domain\Entity\User;
+use App\Domain\Entity\Task;
 use App\Domain\Message\Event\LtiTasksCreatedEvent;
-use App\Domain\ValueObject\TaskType;
-use App\Tests\Fixtures\Delivery\DeliveriesFixture;
+use App\Domain\ValueObject\Id\SessionTokenId;
+use App\Repository\SessionTokenRepository;
 use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
-use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
+use App\Tests\Service\Entity\ItemAttemptCreator;
+use App\Tests\Service\Entity\ItemCreator;
 use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
-use ReflectionException;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
-use Symfony\Component\Messenger\MessageBus;
+use Symfony\Component\Messenger\Exception\HandlerFailedException;
+use Symfony\Component\Messenger\MessageBusInterface;
 
-class LtiTasksCreatedEventHandlerTest extends KernelTestCase
+final class LtiTasksCreatedEventHandlerTest extends KernelTestCase
 {
     use DatabaseTestingTrait;
 
-    private MessageBus $messageBus;
-    private EnrollmentCreator $enrollmentCreator;
-    private DeliveryToScoringProjectLinker $deliveryToScoringProjectLinker;
-    private TaskCreator $taskCreator;
+    private MessageBusInterface $messageBus;
     private SessionTokenCreator $sessionTokenCreator;
+    private SessionTokenRepository $sessionTokenRepository;
+    private TaskCreator $taskCreator;
+    private ItemCreator $itemCreator;
+    private ItemAttemptCreator $itemAttemptCreator;
 
     protected function setUp(): void
     {
         $this->setUpDatabase(static::bootKernel());
 
         $this->messageBus = static::getContainer()->get('messenger.bus.default');
-        $this->enrollmentCreator = static::getContainer()->get(EnrollmentCreator::class);
-        $this->deliveryToScoringProjectLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
-        $this->taskCreator = static::getContainer()->get(TaskCreator::class);
         $this->sessionTokenCreator = static::getContainer()->get(SessionTokenCreator::class);
+        $this->sessionTokenRepository = static::getContainer()->get(SessionTokenRepository::class);
+        $this->taskCreator = static::getContainer()->get(TaskCreator::class);
+        $this->itemCreator = static::getContainer()->get(ItemCreator::class);
+        $this->itemAttemptCreator = static::getContainer()->get(ItemAttemptCreator::class);
 
         $this->addFixture(WorkflowUsersFixture::class);
-        $this->addFixture(ScoringProjectsFixture::class);
         $this->addFixture(ItemAttemptsFixture::class);
         $this->executeFixtures();
     }
 
-    /**
-     * @throws ReflectionException
-     */
-    public function testTasksAssignedAndSessionTokenUpdatedWithLti()
+    protected function tearDown(): void
     {
-        $this->deliveryToScoringProjectLinker->linkDelivery(
-            $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-            ($scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF))
-        );
-
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $user->setRoles([User::ROLE_LTI_USER]);
-
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
-
-        $tasks = $this->taskCreator->createTasks(
-            3,
-            $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF),
-            TaskType::scoring()->asString(),
-            $enrollment
-        );
-
-        $sessionToken = $this->sessionTokenCreator->create(
-            $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF),
-            ['foo' => 'bar']
-        );
-
-        self::assertSame(['foo' => 'bar'], $sessionToken->getData());
-
-        $this->messageBus->dispatch(
-            new LtiTasksCreatedEvent([$enrollment->getId()->asString()])
-        );
-
-        $this->entityManager->refresh($sessionToken);
-
-        $data = $sessionToken->getData();
-        self::assertArrayHasKey('internalDeliveryId', $data);
-        self::assertSame($tasks[0]->getDelivery()->getId()->asString(), $data['internalDeliveryId']);
-        self::assertArrayHasKey('taskId', $data);
-        self::assertSame($tasks[0]->getId()->asString(), $data['taskId']);
+        $this->taskCreator->setTargetUser(null);
+        $this->taskCreator->setSessionTokenId(null);
+        parent::tearDown();
     }
 
-    /**
-     * @throws ReflectionException
-     */
-    public function testTasksAssignedAndSessionTokenUpdated()
+    public function testSessionTokenNotFoundThrowsException(): void
     {
-        $this->deliveryToScoringProjectLinker->linkDelivery(
-            $this->getDeliveryByReference(DeliveriesFixture::T1_DELIVERY_1_REF),
-            ($scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF))
-        );
-
-        $enrollment = $this->enrollmentCreator->enrollUser(
-            $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF),
-            $scoringProject
-        );
-
-        $tasks = $this->taskCreator->createTasks(
-            3,
-            $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF),
-            TaskType::scoring()->asString(),
-            $enrollment
-        );
-
-        $sessionToken = $this->sessionTokenCreator->create(
-            $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF),
-            ['foo' => 'bar']
-        );
-
-        self::assertSame(['foo' => 'bar'], $sessionToken->getData());
+        $this->expectException(HandlerFailedException::class);
 
         $this->messageBus->dispatch(
-            new LtiTasksCreatedEvent([$enrollment->getId()->asString()])
+            new LtiTasksCreatedEvent(new SessionTokenId('non-existent-session-token-id'))
+        );
+    }
+
+    public function testItUpdatesSessionTokenWithFirstTaskId(): void
+    {
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
+
+        $sessionToken = $this->sessionTokenCreator->create($user, ['mode' => 'item']);
+        $this->entityManager->flush();
+
+        $this->taskCreator->setTargetUser($user);
+        $this->taskCreator->setSessionTokenId($sessionToken->getId()->asString());
+        $task = $this->taskCreator->createTask($itemAttempt, 'scoring', Task::STATUS_UNSCORED);
+        $this->entityManager->flush();
+
+        $this->messageBus->dispatch(
+            new LtiTasksCreatedEvent($sessionToken->getId())
         );
 
-        $this->entityManager->refresh($sessionToken);
+        $this->entityManager->clear();
 
-        $data = $sessionToken->getData();
-        self::assertArrayHasKey('internalDeliveryId', $data);
-        self::assertSame($tasks[0]->getDelivery()->getId()->asString(), $data['internalDeliveryId']);
+        $updatedSessionToken = $this->sessionTokenRepository->findById($sessionToken->getId());
+        $data = $updatedSessionToken->getData();
+
         self::assertArrayHasKey('taskId', $data);
-        self::assertSame($tasks[0]->getId()->asString(), $data['taskId']);
+        self::assertSame($task->getId()->asString(), $data['taskId']);
+        self::assertArrayHasKey('internalDeliveryId', $data);
+    }
+
+    public function testNoTasksFoundDoesNotThrowException(): void
+    {
+        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
+        $sessionToken = $this->sessionTokenCreator->create($user, ['mode' => 'item']);
+        $this->entityManager->flush();
+
+        $this->messageBus->dispatch(
+            new LtiTasksCreatedEvent($sessionToken->getId())
+        );
+
+        $this->entityManager->clear();
+        $updatedSessionToken = $this->sessionTokenRepository->findById($sessionToken->getId());
+        $data = $updatedSessionToken->getData();
+
+        self::assertArrayNotHasKey('taskId', $data);
     }
 }

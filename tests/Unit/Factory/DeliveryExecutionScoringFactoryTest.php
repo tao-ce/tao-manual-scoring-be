@@ -17,6 +17,7 @@ class DeliveryExecutionScoringFactoryTest extends TestCase
     private const DELIVERY_EXECUTION_ID = 'delivery_execution_id';
     private const NOTE = 'note';
     private const SUSPICIOUS_NOTE = 'suspicious_note';
+    private const NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE = 'not_enough_basis_for_assessment_note';
     private DeliveryExecutionScoringFactory $subject;
     public function setUp(): void
     {
@@ -30,7 +31,10 @@ class DeliveryExecutionScoringFactoryTest extends TestCase
             self::DELIVERY_EXECUTION_ID,
             self::NOTE,
             true,
-            self::SUSPICIOUS_NOTE
+            self::SUSPICIOUS_NOTE,
+            true,
+            self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE,
+            true
         );
 
         $this->assertInstanceOf(DeliveryExecutionScoring::class, $deliveryExecutionScoringCreated);
@@ -39,5 +43,8 @@ class DeliveryExecutionScoringFactoryTest extends TestCase
         $this->assertSame(self::NOTE, $deliveryExecutionScoringCreated->getNote());
         $this->assertTrue($deliveryExecutionScoringCreated->isSuspicious());
         $this->assertSame(self::SUSPICIOUS_NOTE, $deliveryExecutionScoringCreated->getSuspiciousNote());
+        $this->assertTrue($deliveryExecutionScoringCreated->hasNotEnoughBasisForAssessment());
+        $this->assertSame(self::NOT_ENOUGH_BASIS_FOR_ASSESSMENT_NOTE, $deliveryExecutionScoringCreated->getNotEnoughBasisForAssessmentNote());
+        $this->assertTrue($deliveryExecutionScoringCreated->isAppeal());
     }
 }

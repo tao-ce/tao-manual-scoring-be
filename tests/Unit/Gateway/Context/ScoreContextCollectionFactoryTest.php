@@ -41,7 +41,8 @@ class ScoreContextCollectionFactoryTest extends TestCase
         self::assertSame(
             [
                 [
-                    'itemId' => 'item-1',
+                    'elementId' => 'item-1',
+                    'isTestLevel' => false,
                     'outcomeDeclarations' => [
                         [
                             'outcomeDeclarationId' => 'outcome-declaration-1',
@@ -58,7 +59,8 @@ class ScoreContextCollectionFactoryTest extends TestCase
                     ]
                 ],
                 [
-                    'itemId' => 'item-2',
+                    'elementId' => 'item-2',
+                    'isTestLevel' => false,
                     'outcomeDeclarations' => [
                         [
                             'outcomeDeclarationId' => 'outcome-declaration-4',
@@ -75,7 +77,8 @@ class ScoreContextCollectionFactoryTest extends TestCase
                     ]
                 ],
                 [
-                    'itemId' => 'item-3',
+                    'elementId' => 'item-3',
+                    'isTestLevel' => false,
                     'outcomeDeclarations' => [
                         [
                             'outcomeDeclarationId' => 'outcome-declaration-7',
@@ -129,6 +132,7 @@ class ScoreContextCollectionFactoryTest extends TestCase
         /** @var Task|MockObject $taskMock */
         $taskMock = $this->createMock(Task::class);
         $taskMock->method('getItemId')->willReturn(sprintf('item-%d', $index));
+        $taskMock->method('getItemQtiId')->willReturn(sprintf('item-%d', $index));
         $taskMock->method('getItem')->willReturn($item);
         $taskMock->method('getItemAttempt')->willReturn($itemAttemptMock);
         $taskMock->method('getTaskScores')->willReturn($taskScores);

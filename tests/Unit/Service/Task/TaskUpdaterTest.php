@@ -19,6 +19,7 @@ use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Model\TaskScore\TaskScore;
 use App\Model\TaskScore\TaskScoreCollection;
 use App\Repository\TaskRepository;
+use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringGetter;
 use App\Service\Task\TaskUpdater;
 use Carbon\Carbon;
 use Doctrine\DBAL\Exception;
@@ -33,11 +34,13 @@ class TaskUpdaterTest extends TestCase
 
     private TaskUpdater $subject;
     private TaskRepository|MockObject $taskRepositoryMock;
+    private DeliveryExecutionScoringGetter|MockObject $deliveryExecutionScoringGetter;
     private Task $task;
 
     protected function setUp(): void
     {
         $this->taskRepositoryMock = $this->createMock(TaskRepository::class);
+        $this->deliveryExecutionScoringGetter = $this->createMock(DeliveryExecutionScoringGetter::class);
 
         $itemMock = $this->createMock(Item::class);
         $itemMock
@@ -49,9 +52,15 @@ class TaskUpdaterTest extends TestCase
             ->method('getItem')
             ->willReturn($itemMock);
 
-        $this->task = new Task($itemAttemptMock, TaskType::fromString('scoring'), 'user-id-1', 'session-token-id-1');
+        $this->task = new Task(
+            TaskType::fromString('scoring'),
+            'user-id-1',
+            'session-token-id-1');
+
+        $this->task->setItemAttempt($itemAttemptMock);
         $this->subject = new TaskUpdater(
             $this->taskRepositoryMock,
+            $this->deliveryExecutionScoringGetter,
             $this->createMock(LoggerInterface::class)
         );
     }

@@ -19,7 +19,7 @@ final class CreateLtiTasksCommandDenormalizer implements DenormalizerInterface
     public function denormalize(
         $data,
         string $type,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): CreateLtiTasksCommand {
         return new CreateLtiTasksCommand(
@@ -42,7 +42,7 @@ final class CreateLtiTasksCommandDenormalizer implements DenormalizerInterface
         ];
     }
 
-    public function supportsDenormalization($data, string $type, string $format = null, array $context = []): bool
+    public function supportsDenormalization($data, string $type, ?string $format = null, array $context = []): bool
     {
         if (!is_array($data)) {
             return false;

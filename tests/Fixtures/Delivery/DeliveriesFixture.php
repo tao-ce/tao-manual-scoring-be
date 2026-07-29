@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Fixtures\Delivery;
 
-use App\Domain\Entity\Delivery;
+use App\Model\Delivery;
 use App\Tests\Fixtures\Fixture;
 use App\Tests\Traits\FixtureReferenceResolverTrait;
 use Carbon\Carbon;
@@ -73,13 +73,8 @@ class DeliveriesFixture extends Fixture
                 $tenant
             );
 
-            $this->setId($delivery, $deliveryReference);
-
-            $manager->persist($delivery);
-            $this->setReference($deliveryReference, $delivery);
+            $this->setLocalReference($deliveryReference, $delivery);
         }
-
-        $manager->flush();
     }
 
     private function getDeliveriesData(): array

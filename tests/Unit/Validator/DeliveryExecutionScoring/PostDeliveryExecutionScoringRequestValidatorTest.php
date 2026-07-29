@@ -88,6 +88,26 @@ class PostDeliveryExecutionScoringRequestValidatorTest extends TestCase
         $this->assertTrue($this->validator->getSuspicious($request));
     }
 
+    public function testGetNotEnoughBasisForAssessment()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'deliveryExecutionId' => 'deliveryExecutionId',
+            'notEnoughBasisForAssessment' => true
+        ]));
+
+        $this->assertTrue($this->validator->getNotEnoughBasisForAssessment($request));
+    }
+
+    public function testGetNotEnoughBasisForAssessmentNote()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'deliveryExecutionId' => 'deliveryExecutionId',
+            'notEnoughBasisForAssessmentNote' => 'Note'
+        ]));
+
+        $this->assertNotEmpty($this->validator->getNotEnoughBasisForAssessmentNote($request));
+    }
+
     public function testItThrowsExceptionOnGetInvalidNote()
     {
         $request = new Request([], [], [], [], [], [], json_encode([
@@ -125,6 +145,32 @@ class PostDeliveryExecutionScoringRequestValidatorTest extends TestCase
         $this->expectExceptionMessage('This value should be of type bool.');
 
         $this->validator->getSuspicious($request);
+    }
+
+    public function testItThrowsExceptionOnGetInvalidNotEnoughBasisForAssessment()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'deliveryExecutionId' => 'deliveryExecutionId',
+            'notEnoughBasisForAssessment' => 1
+        ]));
+
+        $this->expectException(RequestValidationException::class);
+        $this->expectExceptionMessage('This value should be of type bool.');
+
+        $this->validator->getNotEnoughBasisForAssessment($request);
+    }
+
+    public function testItThrowsExceptionOnGetInvalidNotEnoughBasisForAssessmentNote()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'deliveryExecutionId' => 'deliveryExecutionId',
+            'notEnoughBasisForAssessmentNote' => 1
+        ]));
+
+        $this->expectException(RequestValidationException::class);
+        $this->expectExceptionMessage('This value should be of type string.');
+
+        $this->validator->getNotEnoughBasisForAssessment($request);
     }
 
     public function testItThrowsExceptionOnTwoButNoneIsDeliveryExecutionId()

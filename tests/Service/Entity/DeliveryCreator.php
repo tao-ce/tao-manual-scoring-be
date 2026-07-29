@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Entity;
 
-use App\Domain\Entity\Delivery;
+use App\Model\Delivery;
 use Carbon\Carbon;
 
 class DeliveryCreator extends AbstractEntityCreator
@@ -24,11 +24,7 @@ class DeliveryCreator extends AbstractEntityCreator
         string $testQtiIdentifier,
         string $tenant
     ): Delivery {
-        $delivery = $this->createDeliveryEntity($tenant, $taoDeliveryId, $testTitle, $testQtiIdentifier);
-        $this->entityManager->persist($delivery);
-        $this->entityManager->flush();
-
-        return $delivery;
+        return $this->createDeliveryEntity($tenant, $taoDeliveryId, $testTitle, $testQtiIdentifier);
     }
 
     public function createDeliveries(
@@ -40,16 +36,13 @@ class DeliveryCreator extends AbstractEntityCreator
     ): array {
         $deliveries = [];
         for ($i = 0; $i < $numToCreate; $i++) {
-            $delivery = $this->createDeliveryEntity(
+            $deliveries[] = $this->createDeliveryEntity(
                 $tenant,
                 $taoDeliveryId,
                 $testTitle,
                 $testQtiIdentifier
             );
-            $this->entityManager->persist($delivery);
-            $deliveries[] = $delivery;
         }
-        $this->entityManager->flush();
 
         return $deliveries;
     }

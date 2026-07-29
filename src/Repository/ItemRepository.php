@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020-2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -11,13 +11,11 @@ namespace App\Repository;
 
 use App\Domain\Collection\ItemCollection;
 use App\Domain\Entity\Item;
-use App\Domain\Entity\ScoringProject;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Domain\Exception\ItemNotFoundException;
 use App\Domain\ValueObject\Id\ItemId;
-use App\Model\Enrollment\EnrollmentBlueprint;
-use App\Model\Enrollment\TaskedEnrollmentBlueprint;
+
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use Doctrine\ORM\Query\Expr\Join;
@@ -37,13 +35,13 @@ class ItemRepository extends AbstractRepository
 
     public function findById(ItemId $id): Item
     {
-        $user = $this->find($id->asString());
+        $item = $this->find($id->asString());
 
-        if (!$user) {
+        if (!$item) {
             throw ItemNotFoundException::fromFindById($id);
         }
 
-        return $user;
+        return $item;
     }
 
 
@@ -90,9 +88,9 @@ class ItemRepository extends AbstractRepository
     }
 
 
-    public function findByUserAndTenant(User $user, string $tenantId): ItemCollection
+    public function findByUserAndTenant(User $user, string $tenantId, bool $appeal): ItemCollection
     {
-        return new ItemCollection(
+        $queryBuilder =
             $this->createQueryBuilder('i')
                 ->join('i.itemAttempts', 'ia', Join::WITH, 'ia.current = :itemAttemptCurrent')
                 ->join(
@@ -102,14 +100,15 @@ class ItemRepository extends AbstractRepository
                     't.status != :statusCancelled and t.sessionTokenId IS NOT NULL and t.userId = :userId'
                 )
                 ->where('i.tenantId = :tenantId')
+                ->andWhere('t.appeal = :appeal')
                 ->setParameter(':userId', $user->getUsername())
                 ->setParameter('tenantId', $tenantId)
                 ->setParameter('itemAttemptCurrent', true)
                 ->setParameter('statusCancelled', Task::STATUS_CANCELLED)
+                ->setParameter('appeal', $appeal)
                 ->addOrderBy('i.testTitle')
-                ->addOrderBy('t.orderNumber')
-                ->getQuery()
-                ->getResult()
-        );
+                ->addOrderBy('t.orderNumber');
+
+        return new ItemCollection($queryBuilder->getQuery()->getResult());
     }
 }

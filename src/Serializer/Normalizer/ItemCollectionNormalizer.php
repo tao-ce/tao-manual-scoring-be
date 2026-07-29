@@ -15,6 +15,7 @@ use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
 use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
+use App\Model\WorkProgressPerTaskType;
 use App\Repository\ItemAttemptRepository;
 use App\Repository\TaskRepository;
 use Doctrine\ORM\NonUniqueResultException;
@@ -27,6 +28,8 @@ class ItemCollectionNormalizer implements NormalizerInterface
 {
     public const CONTEXT_VIEW = 'view';
     public const CONTEXT_VIEW_DELIVERY = 'delivery';
+
+    private array $validStatusesForTasks = [Task::STATUS_UNSCORED, Task::STATUS_SCORED];
 
     public function __construct(
         private readonly Security              $security,
@@ -41,7 +44,7 @@ class ItemCollectionNormalizer implements NormalizerInterface
      */
     public function normalize(
         $itemCollection,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
 
@@ -60,9 +63,14 @@ class ItemCollectionNormalizer implements NormalizerInterface
         ];
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof ItemCollection;
+    }
+
+    public function addSubmittedToValidTaskStatuses(): void
+    {
+        $this->validStatusesForTasks[] = Task::STATUS_SUBMITTED;
     }
 
     /**
@@ -84,32 +92,52 @@ class ItemCollectionNormalizer implements NormalizerInterface
      */
     private function groupByDelivery(ItemCollection $itemCollection): array
     {
+        /** @var User $user */
+        $user = $this->security->getUser();
+        $items = $itemCollection->toArray();
+
+        if (empty($items)) {
+            return [];
+        }
+
+        $taoDeliveryIds = array_unique(array_map(
+            static fn (Item $item): string => $item->getTaoDeliveryId(),
+            $items
+        ));
+        $taoDeliveryIds = array_values($taoDeliveryIds);
+
+        $numItemAttemptsByDelivery = $this->itemAttemptRepository->countByUserAndDeliveries($user, $taoDeliveryIds);
+        $workProgressByDelivery = $this->taskRepository->deliveryProgressByUserBatch($user, $taoDeliveryIds);
+        $bookmarkedByItem = $this->taskRepository->countByUserAndItems($user, $items, [], true, true);
+        $unscoredByItem = $this->taskRepository->countByUserAndItems($user, $items, [Task::STATUS_UNSCORED], true);
+        $numTasksByItem = $this->taskRepository->countByUserAndItems($user, $items, $this->validStatusesForTasks);
+
         $grouped = [];
 
-        /* @var Item $item */
-        foreach ($itemCollection->toArray() as $item) {
-
+        foreach ($items as $item) {
             $taoDeliveryId = $item->getTaoDeliveryId();
 
             if (!isset($grouped[$taoDeliveryId])) {
-                $grouped[$taoDeliveryId] = $this->normalizeDeliveryFromItem($item);
+                $grouped[$taoDeliveryId] = $this->normalizeDeliveryFromItem(
+                    $item,
+                    $numItemAttemptsByDelivery[$taoDeliveryId] ?? 0,
+                    $workProgressByDelivery[$taoDeliveryId] ?? null
+                );
             }
 
-            $grouped[$taoDeliveryId]['items'][] = $this->normalizeItem($item);
+            $grouped[$taoDeliveryId]['items'][] = $this->normalizeItem(
+                $item,
+                $bookmarkedByItem[$item->getId()->asString()] ?? 0,
+                $unscoredByItem[$item->getId()->asString()] ?? 0,
+                $numTasksByItem[$item->getId()->asString()] ?? 0
+            );
         }
 
         return $grouped;
     }
 
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function normalizeDeliveryFromItem(Item $item): array
+    private function normalizeDeliveryFromItem(Item $item, int $numItemAttempts, ?WorkProgressPerTaskType $workProgress): array
     {
-        /** @var User $user */
-        $user = $this->security->getUser();
-
         return [
             'id'                    => $item->getTaoDeliveryId(),
             'taoDeliveryId'         => $item->getTaoDeliveryId(),
@@ -119,48 +147,22 @@ class ItemCollectionNormalizer implements NormalizerInterface
             'items'                 => [],
             'scoringProjectId'      => null,
             'scoringProjectName'    => null,
-            'numItemAttempts'       => $this->resolveDeliveryItemAttempts($item->getTaoDeliveryId(),$user),
-            'workProgress'          => $this->resolveWorkProgress($item->getTaoDeliveryId(), $user)
+            'numItemAttempts'       => $numItemAttempts,
+            'workProgress'          => $workProgress !== null ? $workProgress->toArray() : []
         ];
     }
 
-
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function normalizeItem(Item $item): array
+    private function normalizeItem(Item $item, int $bookmarkedCount, int $unscoredCount, int $numTasks): array
     {
-        /** @var User $user */
-        $user = $this->security->getUser();
-
         return [
             'id'                    => $item->getQtiIdentifier(),
             'title'                 => $item->getTitle(),
             'outcomeDeclarations'   => $this->normalizeOutcomeDeclarations($item->getOutcomeDeclarations()),
             'category'              => $item->getCategory(),
-            'hasBookmarked'         => $this->itemHasTaskBookmarked($item, $user),
-            'hasIncomplete'         => $this->itemHasTaskUnscored($item, $user),
-            'numTasks'              => $this->resolveNumberOfTasks($item, $user)
+            'hasBookmarked'         => 0 !== $bookmarkedCount,
+            'hasIncomplete'         => 0 !== $unscoredCount,
+            'numTasks'              => $numTasks
         ];
-    }
-
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function itemHasTaskBookmarked(Item $item, User $user): bool
-    {
-        return 0 !== $this->taskRepository->countByUserItemAndBookmarked($user, $item);
-    }
-
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function itemHasTaskUnscored(Item $item, User $user): bool
-    {
-        return 0 !== $this->taskRepository->countByUserItemAndUnscored($user, $item);
     }
 
     private function normalizeOutcomeDeclarations(OutcomeDeclarationCollection $outcomeDeclarations): array
@@ -180,36 +182,5 @@ class ItemCollectionNormalizer implements NormalizerInterface
             'normalMinimum' => $outcomeDeclaration->getMinimumValue(),
             'normalMaximum' => $outcomeDeclaration->getMaximumValue(),
         ];
-    }
-
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function resolveNumberOfTasks(Item $item, User $user): int
-    {
-        return $this->taskRepository->countByUserAndItem(
-            $user,
-            $item,
-            Task::STATUS_UNSCORED,
-            Task::STATUS_SCORED
-        );
-    }
-
-    /**
-     * @throws NonUniqueResultException
-     * @throws NoResultException
-     */
-    private function resolveDeliveryItemAttempts(string $deliveryId, User $user): int
-    {
-        return $this->itemAttemptRepository
-            ->countByUserAndDelivery($user, $deliveryId);
-    }
-
-    private function resolveWorkProgress(string $deliveryId, User $user): array
-    {
-        return $this->taskRepository
-            ->deliveryProgressByUser($deliveryId, $user)
-            ->toArray();
     }
 }

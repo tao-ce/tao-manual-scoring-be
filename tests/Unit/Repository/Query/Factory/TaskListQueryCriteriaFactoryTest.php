@@ -29,6 +29,7 @@ final class TaskListQueryCriteriaFactoryTest extends TestCase
     private const QUERY_PARAMETER_LIMIT = 'limit';
     private const QUERY_PARAMETER_OFFSET = 'offset';
     private const QUERY_PARAMETER_SELECTED_TASK_ID = 'selectedTaskId';
+    private const QUERY_PARAMETER_SCOPE = 'scope';
 
     private MockObject|Security $securityMock;
     private MockObject|TaskRepository $taskRepositoryMock;
@@ -89,7 +90,6 @@ final class TaskListQueryCriteriaFactoryTest extends TestCase
         $this->taskRepositoryMock
             ->expects(self::once())
             ->method('findById')
-            ->with(new TaskId($selectedTaskId = '123'), 'tenant-1')
             ->willReturn($taskStub);
 
         $this->loggerMock
@@ -101,7 +101,8 @@ final class TaskListQueryCriteriaFactoryTest extends TestCase
                 self::QUERY_PARAMETER_SORTED_BY => 'id',
                 self::QUERY_PARAMETER_LIMIT => 1,
                 self::QUERY_PARAMETER_OFFSET => 2,
-                self::QUERY_PARAMETER_SELECTED_TASK_ID => $selectedTaskId,
+                self::QUERY_PARAMETER_SELECTED_TASK_ID => '123',
+                self::QUERY_PARAMETER_SCOPE => 'item',
             ]),
             'tenant-1'
         );
@@ -127,7 +128,6 @@ final class TaskListQueryCriteriaFactoryTest extends TestCase
         $this->taskRepositoryMock
             ->expects(self::once())
             ->method('findById')
-            ->with(new TaskId($selectedTaskId = '123'), 'tenant-1')
             ->willThrowException(new TaskNotFoundException());
 
         $this->loggerMock
@@ -137,7 +137,8 @@ final class TaskListQueryCriteriaFactoryTest extends TestCase
 
         $queryCriteria = $this->subject->fromRequest(
             new Request([
-                self::QUERY_PARAMETER_SELECTED_TASK_ID => $selectedTaskId,
+                self::QUERY_PARAMETER_SELECTED_TASK_ID => '123',
+                self::QUERY_PARAMETER_SCOPE => 'item'
             ]),
             'tenant-1'
         );

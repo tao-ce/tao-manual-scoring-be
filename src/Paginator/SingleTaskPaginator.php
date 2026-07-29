@@ -11,6 +11,7 @@ namespace App\Paginator;
 
 use App\Domain\Collection\ItemCollection;
 use App\Domain\Collection\TaskCollection;
+use App\Domain\Collection\TestCollection;
 use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Task;
 
@@ -24,8 +25,11 @@ readonly class SingleTaskPaginator
         private ?Task $nextTask,
         private int $numberOfTasks,
         private int $numberOfScoredTasks,
+        private int $numberOfSubmittedTasks,
         private ItemCollection $orderedItems,
+        private TestCollection $orderedTests,
         private ?DeliveryExecutionScoring $deliveryExecutionScoring,
+        private ?array $linkedTasksDeliveryExecutionScoring
     ) { }
 
     public function getPosition(): int
@@ -53,6 +57,11 @@ readonly class SingleTaskPaginator
         return $this->numberOfScoredTasks;
     }
 
+    public function getNumberOfSubmittedTasks(): int
+    {
+        return $this->numberOfSubmittedTasks;
+    }
+
     public function getCurrentTask(): Task
     {
         return $this->currentTask;
@@ -68,8 +77,18 @@ readonly class SingleTaskPaginator
         return $this->orderedItems;
     }
 
+    public function getOrderedTests(): TestCollection
+    {
+        return $this->orderedTests;
+    }
+
     public function getDeliveryExecutionScoring(): ?DeliveryExecutionScoring
     {
         return $this->deliveryExecutionScoring;
+    }
+
+    public function getLinkedTasksDeliveryExecutionScoring(): ?array
+    {
+        return $this->linkedTasksDeliveryExecutionScoring;
     }
 }

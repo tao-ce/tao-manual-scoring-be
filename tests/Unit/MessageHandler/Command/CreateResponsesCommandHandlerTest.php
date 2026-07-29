@@ -12,17 +12,20 @@ namespace App\Tests\Unit\MessageHandler\Command;
 use App\Domain\Collection\ItemAttemptCollection;
 use App\Domain\Entity\ItemAttempt;
 use App\Domain\Exception\ItemAttemptNotFoundException;
+use App\Domain\Exception\TestAttemptNotFoundException;
 use App\Domain\ValueObject\Id\ItemAttemptId;
 use App\Factory\MessageFactory;
 use App\MessageHandler\Command\CreateResponsesCommandHandler;
 use App\Repository\ItemAttemptRepository;
+use App\Repository\TestAttemptRepository;
 use App\Service\ItemAttempt\ItemAttemptCreator;
+use App\Service\TestAttempt\TestAttemptCreator;
 use OAT\Library\GraderMessengerBridge\Message\Command\CreateResponsesCommand;
 use PHPUnit\Util\Exception;
 use Symfony\Component\Messenger\MessageBusInterface;
 use Throwable;
 
-final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
+final class CreateResponsesCommandHandlerTest extends AbstractCommandHandler
 {
     private const TAO_DELIVERY_ID = 'deliveryId';
     private const TAO_DELIVERY_EXECUTION_ID = 'deliveryExecutionId';
@@ -33,6 +36,8 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
 
     private ItemAttemptCreator $itemAttemptCreatorMock;
     private ItemAttemptRepository $itemAttemptRepositoryMock;
+    private TestAttemptCreator $testAttemptCreatorMock;
+    private TestAttemptRepository $testAttemptRepositoryMock;
     private MessageBusInterface $messageBusMock;
     private CreateResponsesCommandHandler $subject;
 
@@ -44,12 +49,16 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
 
         $this->itemAttemptRepositoryMock = $this->createMock(ItemAttemptRepository::class);
         $this->itemAttemptCreatorMock = $this->createMock(ItemAttemptCreator::class);
+        $this->testAttemptRepositoryMock = $this->createMock(TestAttemptRepository::class);
+        $this->testAttemptCreatorMock = $this->createMock(TestAttemptCreator::class);
         $this->messageBusMock = $this->createMock(MessageBusInterface::class);
         $this->messageFactoryMock = $this->createMock(MessageFactory::class);
 
         $this->subject = new CreateResponsesCommandHandler(
             $this->itemAttemptRepositoryMock,
+            $this->testAttemptRepositoryMock,
             $this->itemAttemptCreatorMock,
+            $this->testAttemptCreatorMock,
             $this->messageBusMock,
             $this->connectionMock,
             $this->loggerMock
@@ -68,6 +77,14 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
             ->with(self::TAO_DELIVERY_EXECUTION_ID)
             ->willThrowException(
                 ItemAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
+            );
+
+        $this->testAttemptRepositoryMock
+            ->expects(self::once())
+            ->method('findByTaoDeliveryExecutionId')
+            ->with(self::TAO_DELIVERY_EXECUTION_ID)
+            ->willThrowException(
+                TestAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
             );
 
         $itemAttemptMock = $this->createMock(ItemAttempt::class);
@@ -118,6 +135,14 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
                 ItemAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
             );
 
+        $this->testAttemptRepositoryMock
+            ->expects(self::once())
+            ->method('findByTaoDeliveryExecutionId')
+            ->with(self::TAO_DELIVERY_EXECUTION_ID)
+            ->willThrowException(
+                TestAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
+            );
+
         $this->handleMessage();
     }
 
@@ -133,6 +158,14 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
             ->with(self::TAO_DELIVERY_EXECUTION_ID)
             ->willThrowException(
                 ItemAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
+            );
+
+        $this->testAttemptRepositoryMock
+            ->expects(self::once())
+            ->method('findByTaoDeliveryExecutionId')
+            ->with(self::TAO_DELIVERY_EXECUTION_ID)
+            ->willThrowException(
+                TestAttemptNotFoundException::fromFindByTaoDeliveryExecutionId(self::TAO_DELIVERY_EXECUTION_ID, 1)
             );
 
         $this->handleMessage();
@@ -151,7 +184,17 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
             ->expects(self::once())
             ->method('findAllByTaoDeliveryExecutionId')
             ->with(self::TAO_DELIVERY_EXECUTION_ID)
-            ->willThrowException(new ItemAttemptNotFoundException());
+            ->willThrowException(
+                new ItemAttemptNotFoundException()
+            );
+
+        $this->testAttemptRepositoryMock
+            ->expects(self::once())
+            ->method('findByTaoDeliveryExecutionId')
+            ->with(self::TAO_DELIVERY_EXECUTION_ID)
+            ->willThrowException(
+                new TestAttemptNotFoundException()
+            );
 
         $this->itemAttemptCreatorMock
             ->expects(self::once())
@@ -171,7 +214,17 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
             ->expects(self::once())
             ->method('findAllByTaoDeliveryExecutionId')
             ->with(self::TAO_DELIVERY_EXECUTION_ID)
-            ->willThrowException(new ItemAttemptNotFoundException());
+            ->willThrowException(
+                new ItemAttemptNotFoundException()
+            );
+
+        $this->testAttemptRepositoryMock
+            ->expects(self::once())
+            ->method('findByTaoDeliveryExecutionId')
+            ->with(self::TAO_DELIVERY_EXECUTION_ID)
+            ->willThrowException(
+                new TestAttemptNotFoundException()
+            );
 
         $this->handleMessage();
     }
@@ -191,6 +244,7 @@ final class CreateResponsesCommandHandlerTest extends AbstractCommandHandlerTest
                 self::ENGINE_NAME,
                 self::TEST_TAKER_GROUP_ID,
                 self::RESPONSES,
+                []
             ];
         }
 

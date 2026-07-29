@@ -9,13 +9,11 @@ declare(strict_types=1);
 
 namespace App\Tests\Integration\Validator\Task;
 
-use App\Domain\Collection\TaskScoreCollection;
 use App\Domain\Entity\ItemAttempt;
-use App\Domain\Entity\OutcomeDeclaration;
 use App\Domain\Entity\Task;
-use App\Domain\Entity\TaskScore;
-use App\Domain\ValueObject\Id\OutcomeDeclarationId;
-use App\Domain\ValueObject\Id\TaskScoreId;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
+use App\Model\TaskScore\TaskScore;
+use App\Model\TaskScore\TaskScoreCollection;
 use App\Domain\ValueObject\TaskType;
 use App\Tests\Traits\PayloadMutatorTrait;
 use App\Validator\Exception\RequestValidationException;
@@ -24,9 +22,12 @@ use App\Validator\Task\UpdateTaskRequestValidator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Validator\Validator\ValidatorInterface;
+use App\Tests\Traits\SqlCountingTrait;
 
 class UpdateTaskRequestValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use PayloadMutatorTrait;
 
     public const PARAM_NOTE = 'note';
@@ -350,19 +351,19 @@ class UpdateTaskRequestValidatorTest extends KernelTestCase
         ]);
 
         $outcomeDeclarationMock = $this->createMock(OutcomeDeclaration::class);
-        $outcomeDeclarationMock->method('getId')->willReturn(new OutcomeDeclarationId('outcomeDeclarationId'));
+        $outcomeDeclarationMock->method('getId')->willReturn('outcomeDeclarationId');
         $outcomeDeclarationMock->method('getQtiIdentifier')->willReturn('qtiIdentifier');
         $outcomeDeclarationMock->method('getMinimumValue')->willReturn(0);
         $outcomeDeclarationMock->method('getMaximumValue')->willReturn(1);
 
         $taskScoreMock = $this->createMock(TaskScore::class);
         $taskScoreMock->method('getOutcomeDeclaration')->willReturn($outcomeDeclarationMock);
-        $taskScoreMock->method('getId')->willReturn(new TaskScoreId('taskScoreId'));
+        $taskScoreMock->method('getId')->willReturn('taskScoreId');
 
         $collection = new TaskScoreCollection([$taskScoreMock]);
 
         $taskMock = $this->createMock(Task::class);
-        $taskMock->method('getScores')->willReturn($collection);
+        $taskMock->method('getTaskScores')->willReturn($collection);
 
         self::assertSame(
             ['taskScoreId-outcomeDeclarationId-qtiIdentifier' => 0],

@@ -11,11 +11,12 @@ namespace App\Tests\Unit\Paginator;
 
 use App\Domain\Collection\ItemCollection;
 use App\Domain\Collection\TaskCollection;
+use App\Domain\Collection\TestCollection;
+use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Domain\Entity\Item;
 use App\Domain\Entity\Task;
 use App\Domain\ValueObject\Id\TaskId;
 use App\Paginator\SingleTaskPaginator;
-use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
 
 class SingleTaskPaginatorTest extends TestCase
@@ -26,19 +27,20 @@ class SingleTaskPaginatorTest extends TestCase
     private const NUMBER_OF_SCORED_TASKS = 5;
 
     private SingleTaskPaginator $subject;
+    private Task $taskMock;
     private Task $previousTask;
     private Task $nextTask;
 
     protected function setUp(): void
     {
-        $taskMock = $this->createMock(Task::class);
-        $taskMock->method('getId')->willReturn(new TaskId(self::CURRENT_TASK_ID));
+        $this->taskMock = $this->createMock(Task::class);
+        $this->taskMock->method('getId')->willReturn(new TaskId(self::CURRENT_TASK_ID));
 
         $this->previousTask = $this->createMock(Task::class);
         $this->nextTask = $this->createMock(Task::class);
 
         $this->subject = new SingleTaskPaginator(
-            $taskMock,
+            $this->taskMock,
             new TaskCollection([
                 $this->createMock(Task::class),
                 $this->createMock(Task::class),
@@ -49,11 +51,14 @@ class SingleTaskPaginatorTest extends TestCase
             $this->nextTask,
             self::NUMBER_OF_TASKS,
             self::NUMBER_OF_SCORED_TASKS,
+            0,
             new ItemCollection([
                 $this->createMock(Item::class),
                 $this->createMock(Item::class),
                 $this->createMock(Item::class),
             ]),
+            new TestCollection([]),
+            null,
             null
         );
     }
@@ -91,5 +96,37 @@ class SingleTaskPaginatorTest extends TestCase
     public function testGetLinkedTasks(): void
     {
         self::assertCount(3, $this->subject->getLinkedTasks());
+    }
+
+    public function testGetLinkedTasksDeliveryExecutionScoring(): void
+    {
+        $linkedTasksDeliveryExecutionScoring = [
+            new DeliveryExecutionScoring('userId', 'taoDeliveryExecutionId', 'note', true, 'suspicious note', false),
+        ];
+
+        $this->subject = new SingleTaskPaginator(
+            $this->taskMock,
+            new TaskCollection([
+                $this->createMock(Task::class),
+                $this->createMock(Task::class),
+                $this->createMock(Task::class),
+            ]),
+            self::POSITION,
+            $this->previousTask,
+            $this->nextTask,
+            self::NUMBER_OF_TASKS,
+            self::NUMBER_OF_SCORED_TASKS,
+            0,
+            new ItemCollection([
+                $this->createMock(Item::class),
+                $this->createMock(Item::class),
+                $this->createMock(Item::class),
+            ]),
+            new TestCollection([]),
+            null,
+            $linkedTasksDeliveryExecutionScoring
+        );
+
+        $this->assertSame($linkedTasksDeliveryExecutionScoring, $this->subject->getLinkedTasksDeliveryExecutionScoring());
     }
 }

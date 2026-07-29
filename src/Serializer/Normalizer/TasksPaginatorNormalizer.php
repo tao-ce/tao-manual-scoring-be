@@ -27,7 +27,7 @@ class TasksPaginatorNormalizer implements NormalizerInterface
     /** @param TasksPaginator $taskPaginator */
     public function normalize(
         $taskPaginator,
-        string $format = null,
+        ?string $format = null,
         array $context = []
     ): array {
         $criteria = $taskPaginator->getCriteria();
@@ -49,7 +49,7 @@ class TasksPaginatorNormalizer implements NormalizerInterface
         return $normalizedData;
     }
 
-    public function supportsNormalization($data, string $format = null, array $context = []): bool
+    public function supportsNormalization($data, ?string $format = null, array $context = []): bool
     {
         return $data instanceof TasksPaginator;
     }

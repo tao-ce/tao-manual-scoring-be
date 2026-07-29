@@ -10,7 +10,7 @@ declare(strict_types=1);
 namespace App\Tests\Functional\Action\Task;
 
 use App\Domain\Entity\OutcomeDeclaration;
-use App\Domain\Entity\Task;
+use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\User;
 use App\Domain\ValueObject\Id\TaskId;
 use App\Tests\Fixtures\ItemAttempt\ItemAttemptsFixture;
@@ -18,10 +18,8 @@ use App\Tests\Fixtures\OutcomeDeclaration\OutcomeDeclarationsFixture;
 use App\Tests\Fixtures\ScoringProject\ScoringProjectsFixture;
 use App\Tests\Fixtures\User\SystemUsersFixture;
 use App\Tests\Fixtures\User\WorkflowUsersFixture;
-use App\Tests\Service\Entity\DeliveryToScoringProjectLinker;
-use App\Tests\Service\Entity\EnrollmentCreator;
-use App\Tests\Service\Entity\ScoringViolationCreator;
 use App\Tests\Service\Entity\SerialIdGenerator;
+use App\Tests\Service\Entity\SessionTokenCreator;
 use App\Tests\Service\Entity\TaskCreator;
 use App\Tests\Traits\DatabaseTestingTrait;
 use App\Tests\Traits\ErrorResponseTestingTrait;
@@ -38,9 +36,7 @@ class GetTaskActionTest extends WebTestCase
     use HttpRequestTestingTrait;
 
     private object $taskCreator;
-    private EnrollmentCreator $enrollmentCreator;
-    private DeliveryToScoringProjectLinker $deliveryToScoringProjectLinker;
-    private ScoringViolationCreator $scoringViolationCreator;
+    private SessionTokenCreator $sessionTokenCreator;
 
     protected function setUp(): void
     {
@@ -48,10 +44,7 @@ class GetTaskActionTest extends WebTestCase
         $this->setUpDatabase(self::$kernel);
         $this->taskCreator = static::getContainer()->get(TaskCreator::class);
         $this->taskCreator->setIdGenerator(new SerialIdGenerator(1, 'task-'));
-        $this->deliveryToScoringProjectLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
-        $this->enrollmentCreator = static::getContainer()->get(EnrollmentCreator::class);
-        $this->deliveryToScoringProjectLinker = static::getContainer()->get(DeliveryToScoringProjectLinker::class);
-        $this->scoringViolationCreator = static::getContainer()->get(ScoringViolationCreator::class);
+        $this->sessionTokenCreator = static::getContainer()->get(SessionTokenCreator::class);
 
         $this->addFixture(SystemUsersFixture::class);
         $this->addFixture(WorkflowUsersFixture::class);
@@ -74,12 +67,9 @@ class GetTaskActionTest extends WebTestCase
     public function testWorkflowUserCannotGetTaskAssignedToOtherUser(): void
     {
         $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $otherUser = $this->getUserByReference(WorkflowUsersFixture::T1_USER_2_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $enrollment = $this->enrollmentCreator->enrollUser($otherUser, $scoringProject);
-        $tasksAssignedToOther = $this->taskCreator->createTasksOfEachStatus(10, $itemAttempt, $enrollment);
+        $tasksAssignedToOther = $this->taskCreator->createTasksOfEachStatus(10, $itemAttempt);
 
         foreach ($tasksAssignedToOther as $task) {
             $response = $this->sendGetTaskRequest($task->getId(), $user);
@@ -90,31 +80,6 @@ class GetTaskActionTest extends WebTestCase
                 sprintf('Task with ID %s does not exist', $task->getId()->asString())
             );
         }
-    }
-
-    /**
-     * @throws ReflectionException
-     */
-    public function testWorkflowUserCannotAccessTaskIfScoringProjectIsInactive(): void
-    {
-        Carbon::setTestNow(Carbon::now()->addYears(3));
-
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_3_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_3_REF);
-        $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D3_I1_ITEM_ATTEMPT_1_REF);
-
-        $this->deliveryToScoringProjectLinker->linkDelivery(
-            $itemAttempt->getItem()->getDelivery(),
-            $scoringProject
-        );
-
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
-
-        $task = $this->taskCreator->createTasks(1, $itemAttempt, 'scoring', $enrollment)[0];
-
-        $response = $this->sendGetTaskRequest($task->getId(), $user);
-
-        $this->assertConflictError($response, 'The linked scoring project is inactive');
     }
 
     public function testWorkflowUserCannotGetUnassignedTask(): void
@@ -138,20 +103,22 @@ class GetTaskActionTest extends WebTestCase
      */
     public function testUnauthorizedRequestsAreNotAllowed(): void
     {
-        $user = $this->getUserByReference(WorkflowUsersFixture::T1_USER_1_REF);
-        $scoringProject = $this->getScoringProjectByReference(ScoringProjectsFixture::T1_SCORING_PROJECT_1_REF);
         $itemAttempt = $this->getItemAttemptByReference(ItemAttemptsFixture::T1_D1_I1_ITEM_ATTEMPT_1_REF);
 
-        $enrollment = $this->enrollmentCreator->enrollUser($user, $scoringProject);
-        $tasks = $this->taskCreator->createTasksOfEachStatus(10, $itemAttempt, $enrollment);
+        $tasks = $this->taskCreator->createTasksOfEachStatus(10, $itemAttempt);
 
         foreach ($tasks as $task) {
-            $response = $this->sendGetTaskRequest($task->getId());
+            $response = $this->sendGetRequest(sprintf('/api/v1/tasks/%s', $task->getId()->asString()), null, null, false);
             $this->assertUnauthorizedError($response);
         }
     }
-    private function sendGetTaskRequest(TaskId $taskId, User $user = null): Response
+    private function sendGetTaskRequest(TaskId $taskId, ?User $user = null): Response
     {
         return $this->sendGetRequest(sprintf('/api/v1/tasks/%s', $taskId->asString()), $user);
+    }
+
+    private function createSessionTokenForUser(User $user, string $tenantId = 'tenant-1'): SessionToken
+    {
+        return $this->sessionTokenCreator->create($user, ['tenantId' => $tenantId]);
     }
 }

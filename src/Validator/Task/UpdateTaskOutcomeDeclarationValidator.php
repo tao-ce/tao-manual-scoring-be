@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2024-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Validator\Task;
 
 use App\Domain\Entity\Task;
+use App\Model\TaskScore\TaskScore;
 use App\Validator\Exception\RequestValidationException;
 
 class UpdateTaskOutcomeDeclarationValidator
@@ -23,23 +24,37 @@ class UpdateTaskOutcomeDeclarationValidator
             $scoreValue = $outcomeDeclaration['value'];
 
             $found = false;
+
+            /* @var TaskScore $taskScore */
             foreach ($task->getTaskScores() as $taskScore) {
                 $taskScoreOutcomeDeclaration = $taskScore->getOutcomeDeclaration();
-
                 if ($taskScore->getId() === $receivedTaskScoreId) {
                     $found = true;
                     $minimumValue = $taskScoreOutcomeDeclaration->getMinimumValue();
                     $maximumValue = $taskScoreOutcomeDeclaration->getMaximumValue();
-                    if (null !== $scoreValue && ($scoreValue < $minimumValue || $scoreValue > $maximumValue)) {
-                        throw RequestValidationException::fromFormat(
-                            $this->getFormat('The given value of "%d" for outcome declaration is out of range [%d, %d] for task.'),
-                            $scoreValue,
-                            $minimumValue,
-                            $maximumValue,
-                            $task->getId()->asString(),
-                            $taskScoreOutcomeDeclaration->getId(),
-                            $taskScore->getId()
-                        );
+                    $isScoringScale = $taskScoreOutcomeDeclaration->hasScoringScale();
+
+                    if (null !== $scoreValue) {
+                        if (!$isScoringScale && ($scoreValue < $minimumValue || $scoreValue > $maximumValue)) {
+                            throw RequestValidationException::fromFormat(
+                                $this->getFormat('The given value of "%d" for outcome declaration is out of range [%d, %d] for task.'),
+                                $scoreValue,
+                                $minimumValue,
+                                $maximumValue,
+                                $task->getId()->asString(),
+                                $taskScoreOutcomeDeclaration->getId(),
+                                $taskScore->getId()
+                            );
+                        } else if ($isScoringScale && !in_array($scoreValue, $taskScoreOutcomeDeclaration->getScoringScaleRange())) {
+                            throw RequestValidationException::fromFormat(
+                                $this->getFormat('The given value of "%d" for scale based outcome declaration is not within allowed values [%s] for task.'),
+                                $scoreValue,
+                                implode(',', $taskScoreOutcomeDeclaration->getScoringScaleRange()),
+                                $task->getId()->asString(),
+                                $taskScoreOutcomeDeclaration->getId(),
+                                $taskScore->getId()
+                            );
+                        }
                     }
 
                     $taskScoreOutcomeDeclarationId = $taskScore->getOutcomeDeclaration()->getId();

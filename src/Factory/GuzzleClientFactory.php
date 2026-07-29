@@ -32,8 +32,8 @@ class GuzzleClientFactory
         string $clientSecret,
         string $tokenRequestHost,
         string $tokenRequestPath,
-        string $scope = null,
-        int $timeout = null
+        ?string $scope = null,
+        ?int $timeout = null
     ): ClientInterface {
         $handler = HandlerStack::create();
 
@@ -59,7 +59,7 @@ class GuzzleClientFactory
         string $clientSecret,
         string $tokenRequestHost,
         string $tokenRequestPath,
-        string $scope = null
+        ?string $scope = null
     ): callable {
         $oAuthClient = $this->createAuthenticatingClient($tokenRequestHost, $tokenRequestPath);
 

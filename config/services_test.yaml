@@ -8,6 +8,31 @@ parameters:
     router.request_context.schema: 'https'
 
 services:
+    app.cache.doctrine_metadata_redis_counting:
+        class: App\Tests\Redis\RedisCountingCacheAdapter
+        decorates: doctrine.metadata_cache_pool
+        arguments:
+            $inner: '@.inner'
+
+    app.cache.doctrine_query_redis_counting:
+        class: App\Tests\Redis\RedisCountingCacheAdapter
+        decorates: doctrine.query_cache_pool
+        arguments:
+            $inner: '@.inner'
+
+    app.cache.doctrine_result_redis_counting:
+        class: App\Tests\Redis\RedisCountingCacheAdapter
+        decorates: doctrine.result_cache_driver
+        arguments:
+            $inner: '@.inner'
+
+    App\Tests\Sql\SqlCountingLogger:
+        decorates: 'logger'
+        arguments:
+            $inner: '@App\Tests\Sql\SqlCountingLogger.inner'
+    App\Tests\Sql\SqlCountingMiddleware:
+        tags:
+            - { name: 'doctrine.middleware' }
     _defaults:
         autowire: true
         public: true
@@ -20,3 +45,12 @@ services:
 
     App\Factory\GuzzleClientFactory:
         class: App\Tests\Mocks\Factory\GuzzleClientFactory
+
+    # Disable GPS transport factory in test environment to avoid gRPC dependency
+    # All transports use sync:// in test config, so this factory is not needed
+    PetitPress\GpsMessengerBundle\Transport\GpsTransportFactory:
+        class: App\Messenger\Transport\GpsTransportFactory
+        tags: []
+
+    App\Messenger\Transport\GpsTransportFactory:
+        tags: []

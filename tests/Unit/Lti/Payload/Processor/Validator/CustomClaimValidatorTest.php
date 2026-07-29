@@ -15,6 +15,9 @@ use App\Lti\Payload\Processor\Exception\LtiPayloadProcessorException;
 use App\Lti\Payload\Processor\Validator\CustomClaimValidator;
 use App\Repository\ItemAttemptRepository;
 use App\Repository\ItemRepository;
+use App\Repository\TaskRepository;
+use App\Repository\TestAttemptRepository;
+use App\Repository\TestRepository;
 use Doctrine\ORM\NonUniqueResultException;
 use Doctrine\ORM\NoResultException;
 use PHPUnit\Framework\TestCase;
@@ -22,19 +25,29 @@ use PHPUnit\Framework\TestCase;
 final class CustomClaimValidatorTest extends TestCase
 {
     private ItemRepository $itemRepositoryMock;
+    private TestRepository $testRepositoryMock;
     private ItemAttemptRepository $itemAttemptRepositoryMock;
+    private TestAttemptRepository $testAttemptRepositoryMock;
+
+    private TaskRepository $taskRepositoryMock;
     private CustomClaimValidator $customClaimValidator;
     private ?int $allowedMaximumNumberOfTasks = null;
 
     protected function setUp(): void
     {
         $this->itemRepositoryMock = $this->createMock(ItemRepository::class);
+        $this->testRepositoryMock = $this->createMock(TestRepository::class);
         $this->itemAttemptRepositoryMock = $this->createMock(ItemAttemptRepository::class);
+        $this->testAttemptRepositoryMock = $this->createMock(TestAttemptRepository::class);
+        $this->taskRepositoryMock = $this->createMock(TaskRepository::class);
         $this->allowedMaximumNumberOfTasks = 100;
 
         $this->customClaimValidator = new CustomClaimValidator(
             $this->itemRepositoryMock,
+            $this->testRepositoryMock,
             $this->itemAttemptRepositoryMock,
+            $this->testAttemptRepositoryMock,
+            $this->taskRepositoryMock,
             $this->allowedMaximumNumberOfTasks
         );
     }
@@ -62,7 +75,7 @@ final class CustomClaimValidatorTest extends TestCase
             $this->mockItemRepositoryToGetDeliveryIds($filteredArray);
         }
 
-        $this->customClaimValidator->validate($customClaim);
+        $this->customClaimValidator->validate($customClaim, 'user_id');
     }
 
     /**
@@ -88,7 +101,7 @@ final class CustomClaimValidatorTest extends TestCase
             [
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two']
-            ]
+            ], 'user_id'
         );
     }
 
@@ -110,7 +123,7 @@ final class CustomClaimValidatorTest extends TestCase
         $this->customClaimValidator->validate(
             [
             'deliveryExecutionIds' => ['delivery-execution-id'],
-            ]
+            ], 'user_id'
         );
     }
 
@@ -133,7 +146,7 @@ final class CustomClaimValidatorTest extends TestCase
             [
             'deliveryExecutionIds' => ['delivery-execution-id'],
             'IsReview' => true,
-            ]
+            ], 'user_id'
         );
     }
 
@@ -157,7 +170,7 @@ final class CustomClaimValidatorTest extends TestCase
             [
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two']
-            ]
+            ], 'user_id'
         );
     }
 
@@ -187,7 +200,7 @@ final class CustomClaimValidatorTest extends TestCase
                 ['label' => 'breadcrumb-3'],
                 ['label' => 1 ],
             ]
-            ]
+            ], 'user_id'
         );
     }
 
@@ -213,7 +226,7 @@ final class CustomClaimValidatorTest extends TestCase
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two'],
             'testTakerName' => 'test-taker-name',
-            ]
+            ], 'user_id'
         );
 
         $this->customClaimValidator->validate(
@@ -221,7 +234,7 @@ final class CustomClaimValidatorTest extends TestCase
                 'deliveryIds' => ['delivery-id'],
                 'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two'],
                 'testTakerName' => 123456,
-            ]
+            ], 'user_id'
         );
     }
 
@@ -246,7 +259,7 @@ final class CustomClaimValidatorTest extends TestCase
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two'],
             'hideNoteBox' => true
-            ]
+            ], 'user_id'
         );
     }
 
@@ -271,7 +284,7 @@ final class CustomClaimValidatorTest extends TestCase
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two'],
             'presentationOrder' => 'item'
-            ]
+            ], 'user_id'
         );
     }
 
@@ -303,7 +316,7 @@ final class CustomClaimValidatorTest extends TestCase
             [
             'deliveryIds' => ['delivery-id'],
             'testTakerIds' => ['test-taker-id-one', 'test-taker-id-two']
-            ]
+            ], 'user_id'
         );
     }
 
@@ -331,7 +344,7 @@ final class CustomClaimValidatorTest extends TestCase
         $this->customClaimValidator->validate(
             [
                 'deliveryExecutionIds' => ['delivery-execution-id-one', 'delivery-execution-id-two']
-            ]
+            ], 'user_id'
         );
     }
 
@@ -385,6 +398,13 @@ final class CustomClaimValidatorTest extends TestCase
                     'unscoredOnly' => 'string'
                 ],
                 'Invalid `unscoredOnly` parameter'
+            ],
+            'with-invalid-external-session-id' => [
+                [
+                    'deliveryExecutionIds' => ['delivery-execution-id'],
+                    'externalSessionId' => 12345
+                ],
+                'Invalid `externalSessionId` parameter'
             ],
             'with-invalid-scoring-limit' => [
                 [
@@ -533,6 +553,14 @@ final class CustomClaimValidatorTest extends TestCase
                 ],
                 'Invalid parameter, claim requires [%s] must not be empty and, type [%s].'
             ],
+            'with-wrong-scoring-mode' => [
+                [
+                    'deliveryIds' => ['delivery-id'],
+                    'testTakerIds' => ['test-taker-id'],
+                    CustomClaimValidator::DATA_SCORING_MODE => false
+                ],
+                'Invalid parameter, claim requires [%s] must not be empty and, type [%s].'
+            ],
             'with-correct-scorer-strategy-but-not-scorer-strategy-settings' => [
                 [
                     'deliveryIds' => ['delivery-id'],
@@ -556,6 +584,14 @@ final class CustomClaimValidatorTest extends TestCase
                     CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS => ['test-scorer-strategy'],
                 ],
                 'Missing parameter, claim requires [%s] parameter to be present.'
+            ],
+            'with-wrong-is-read-only-mode-type' => [
+                [
+                    'deliveryIds' => ['delivery-id'],
+                    'testTakerIds' => ['test-taker-id'],
+                    CustomClaimValidator::DATA_IS_READ_ONLY => 123,
+                ],
+                sprintf('Invalid `%s` parameter', CustomClaimValidator::DATA_IS_READ_ONLY)
             ],
         ];
     }

@@ -140,9 +140,9 @@ class Lti1p3LaunchActionTest extends TestCase
     public function provideInvokeData(): array
     {
         return[
-            'Example cookie domain #1' => ['https://cookie.domain.com', 'domain.com'],
+            'Example cookie domain #1' => ['https://cookie.domain.com', 'cookie.domain.com'],
             'Example cookie domain #2' => ['https://taotesting.com', 'taotesting.com'],
-            'Example cookie domain #3' => ['https://foo.bar.baz.taotesting.com', 'taotesting.com'],
+            'Example cookie domain #3' => ['https://foo.bar.baz.taotesting.com', 'foo.bar.baz.taotesting.com'],
             'Nextgen-stack' => ['https://nextgen_tao_manual_scoring_be:8080', 'nextgen_tao_manual_scoring_be']
         ];
     }

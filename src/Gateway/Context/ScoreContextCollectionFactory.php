@@ -21,7 +21,7 @@ readonly class ScoreContextCollectionFactory
         private OutcomeDeclarationCollectionFactory $outcomeDeclarationCollectionFactory
     ) { }
 
-    public function create(TaskCollection $tasks): ScoreContextCollection
+    public function create(TaskCollection $tasks, bool $hasNotEnoughBasisForAssessment = false): ScoreContextCollection
     {
         $scoreContextCollection = new ScoreContextCollection();
 
@@ -29,8 +29,9 @@ readonly class ScoreContextCollectionFactory
         foreach ($tasks as $task) {
              $scoreContextCollection->addScoreContext(
                  new ScoreContext(
-                    $task->getItemId(),
-                    $this->outcomeDeclarationCollectionFactory->create($task->getTaskScores())
+                     $task->getItemQtiId() ?? $task->getTestQtiId(),
+                     (bool)$task->getTestId(),
+                    $this->outcomeDeclarationCollectionFactory->create($task->getTaskScores(), $hasNotEnoughBasisForAssessment)
                  )
              );
         }

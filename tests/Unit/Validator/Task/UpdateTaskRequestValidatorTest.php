@@ -9,20 +9,12 @@ declare(strict_types=1);
 
 namespace App\Tests\Unit\Validator\Task;
 
-use App\Domain\Entity\Item;
-use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\Task;
-use App\Domain\Exception\EntityIdIsNotSetException;
-use App\Domain\ValueObject\TaskType;
-use App\Model\Delivery;
 use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use App\Model\TaskScore\TaskScore;
 use App\Model\TaskScore\TaskScoreCollection;
 use App\Validator\Task\UpdateTaskOutcomeDeclarationValidator;
 use App\Validator\Task\UpdateTaskRequestValidator;
-use ArrayIterator;
-use DateTime;
-use Iterator;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Validator\Validation;
@@ -242,14 +234,23 @@ class UpdateTaskRequestValidatorTest extends TestCase
         $this->validator->getOutcomeDeclarations($this->getRequest($outcomeDeclarations), $this->getTaskMock($taskOutcomeDeclarations));
     }
 
-    private function getRequest(array $outcomeDeclarations = null): Request
+    public function testIsReadOnly()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'isReadOnly' => true
+        ]));
+
+        $this->assertSame(true, $this->validator->isReadOnly($request, null));
+    }
+
+    private function getRequest(?array $outcomeDeclarations = null): Request
     {
         return new Request([], [], [], [], [], [], json_encode([
             'outcomeDeclarations' => $outcomeDeclarations
         ]));
     }
 
-    private function getTaskMock(array $outComeDeclarations = null): Task
+    private function getTaskMock(?array $outComeDeclarations = null): Task
     {
         $taskMock = $this->createMock(Task::class);
 

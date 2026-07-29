@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2024 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2024-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -25,6 +25,8 @@ class TaskSubmission extends AbstractEntity
         private readonly bool $bookmarked,
         private readonly int $orderNumber,
         private readonly array $highlights,
+        private bool $suspicious = false,
+        private bool $notEnoughBasisForAssessment = false,
     )
     { }
 
@@ -76,5 +78,15 @@ class TaskSubmission extends AbstractEntity
     public function getHighlights(): array
     {
         return $this->highlights;
+    }
+
+    public function isSuspicious(): bool
+    {
+        return $this->suspicious;
+    }
+
+    public function hasNotEnoughBasisForAssessment(): bool
+    {
+        return $this->notEnoughBasisForAssessment;
     }
 }

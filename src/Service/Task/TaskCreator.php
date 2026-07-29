@@ -11,10 +11,12 @@ namespace App\Service\Task;
 
 use App\Domain\Collection\ItemAttemptCollection;
 use App\Domain\Collection\TaskCollection;
-use App\Domain\Entity\Item;
+use App\Domain\Collection\TestAttemptCollection;
 use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
+use App\Domain\Entity\TestAttempt;
+use App\Domain\Interface\OutcomeDeclarationsAwareEntityInterface;
 use App\Domain\ValueObject\TaskType;
 use App\Factory\TaskFactory;
 use App\Factory\TaskScoreFactory;
@@ -32,28 +34,60 @@ readonly class TaskCreator
         private LoggerInterface         $logger,
     ) { }
 
-    /**
-     * @throws ORMException
-     */
-    public function createTask(
+    /** @throws ORMException */
+    public function createTaskForItemAttempt(
         ItemAttempt $itemAttempt,
-        TaskType $type,
-        string $userId,
-        string $sessionId
-
-    ): Task {
-        $task = $this->taskFactory->create($itemAttempt, $type, $userId, $sessionId);
+        TaskType $taskType,
+        SessionToken $session,
+        bool $save = true,
+        bool $persist = true
+    ): Task
+    {
+        $task = $this->taskFactory->createFromItemAttempt($itemAttempt, $taskType, $session);
         $this->addScoresToTask($itemAttempt->getItem(), $task);
-
-        $this->taskRepository->persist($task);
-        $this->taskRepository->flush();
-
+        if ($persist) {
+            $this->taskRepository->persist($task);
+        }
+        if($save) {
+            $this->taskRepository->flush();
+        }
         $this->logger->debug(
             sprintf(
                 '[T:%s] Task from Item Attempt with ID %s (assigned to user "%s") is successfully created',
                 $itemAttempt->getItem()->getTenantId(),
                 $itemAttempt->getId()->asString(),
-                $userId
+                $session->getUserId()
+            )
+        );
+
+        return $task;
+    }
+
+
+    /** @throws ORMException */
+    public function createTaskForTestAttempt(
+        TestAttempt $testAttempt,
+        TaskType $taskType,
+        SessionToken $session,
+        bool $save = true,
+        bool $persist = true
+    ): Task
+    {
+        $task = $this->taskFactory->createFromTestAttempt($testAttempt, $taskType, $session);
+        $this->addScoresToTask($testAttempt->getTest(), $task);
+        if ($persist) {
+            $this->taskRepository->persist($task);
+        }
+        if($save) {
+            $this->taskRepository->flush();
+        }
+
+        $this->logger->debug(
+            sprintf(
+                '[T:%s] Task from Item Attempt with ID %s (assigned to user "%s") is successfully created',
+                $testAttempt->getTest()->getTenantId(),
+                $testAttempt->getId()->asString(),
+                $session->getUserId()
             )
         );
 
@@ -74,7 +108,7 @@ readonly class TaskCreator
         foreach($itemAttempts->toArray() as $itemAttempt) {
 
             $taskCollection->add(
-                $this->createTaskForItemAttempt($itemAttempt, $taskType, $session)
+                $this->createTaskForItemAttempt($itemAttempt, $taskType, $session, false)
             );
 
             if(count($cancelledTasks) <= $taskCollection->count()) {
@@ -96,28 +130,44 @@ readonly class TaskCreator
     }
 
     /** @throws ORMException */
-    private function createTaskForItemAttempt(ItemAttempt $itemAttempt, TaskType $taskType, SessionToken $session): Task
-    {
-        $task = $this->taskFactory->create($itemAttempt, $taskType, $session->getUserId(), $session->getId()->asString());
-        $this->addScoresToTask($itemAttempt->getItem(), $task);
-        $this->taskRepository->persist($task);
+    public function createTasksFromTestAttempts(
+        TestAttemptCollection $testAttempts,
+        SessionToken $session,
+        array $cancelledTasks
+    ): TaskCollection {
 
-        $this->logger->debug(
-            sprintf(
-                '[T:%s] Task from Item Attempt with ID %s (assigned to user "%s") is successfully created',
-                $itemAttempt->getItem()->getTenantId(),
-                $itemAttempt->getId()->asString(),
-                $session->getUserId()
-            )
-        );
+        $taskCollection = new TaskCollection();
 
-        return $task;
+        $taskType = $this->evaluateTaskType($session);
+
+        foreach($testAttempts->toArray() as $testAttempt) {
+
+            $taskCollection->add(
+                $this->createTaskForTestAttempt($testAttempt, $taskType, $session, false)
+            );
+
+            if(count($cancelledTasks) <= $taskCollection->count()) {
+
+                $this->logger->debug(
+                    sprintf(
+                        '[T:%s] Tasks creation from cancelled tasks terminated due to limit reached',
+                        $testAttempt->getTest()->getTenantId()
+                    )
+                );
+
+                break;
+            }
+        }
+
+        $this->taskRepository->flush();
+
+        return $taskCollection;
     }
 
     /** @throws ORMException */
-    private function addScoresToTask(Item $item, Task $task): void
+    private function addScoresToTask(OutcomeDeclarationsAwareEntityInterface $entity, Task $task): void
     {
-        $outcomeDeclarations = $item->getOutcomeDeclarations();
+        $outcomeDeclarations = $entity->getOutcomeDeclarations();
 
         foreach ($outcomeDeclarations as $outcomeDeclaration) {
             $taskScore = $this->taskScoreFactory->create($outcomeDeclaration);
@@ -126,7 +176,7 @@ readonly class TaskCreator
             $this->logger->debug(
                 sprintf(
                     '[T:%s] Task score with identifier %s has been added to the task',
-                    $item->getTenantId(),
+                    $entity->getTenantId(),
                     $outcomeDeclaration->getQtiIdentifier()
                 )
             );

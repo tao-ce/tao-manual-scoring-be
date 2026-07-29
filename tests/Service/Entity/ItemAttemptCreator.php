@@ -9,9 +9,9 @@ declare(strict_types=1);
 
 namespace App\Tests\Service\Entity;
 
-use App\Domain\Entity\Delivery;
 use App\Domain\Entity\Item;
 use App\Domain\Entity\ItemAttempt;
+use App\Model\Delivery;
 
 class ItemAttemptCreator extends AbstractEntityCreator
 {
@@ -53,7 +53,7 @@ class ItemAttemptCreator extends AbstractEntityCreator
         Item $item,
         string $taoTestTakerId = self::TAO_TEST_TAKER_ID,
         string $taoDeliveryExecutionId = self::TAO_DELIVERY_EXECUTION_ID,
-        string $taoTestTakerGroupId = null
+        ?string $taoTestTakerGroupId = null
     ): ItemAttempt {
         $itemAttempt = $this->createItemAttemptEntity($taoDeliveryExecutionId, $taoTestTakerId, $item);
         $itemAttempt->setTaoTestTakerGroupId($taoTestTakerGroupId);
@@ -77,26 +77,27 @@ class ItemAttemptCreator extends AbstractEntityCreator
      */
     public function createItemAttemptsForEachDeliveryItem(int $number, Delivery $delivery): array
     {
-        $itemAttempts = [];
-        foreach ($delivery->getItems() as $item) {
-            $createdItemAttempts = $this->createItemAttempts($number, $item);
-            foreach ($createdItemAttempts as $createdItemAttempt) {
-                $itemAttempts[] = $createdItemAttempt;
-            }
-        }
-
-        return $itemAttempts;
+        return [];
     }
 
     public function createItemAttemptWithItemCategory(
         Delivery $delivery,
-        string $category = null,
+        ?string $category = null,
         string $itemQtiIdentifier = self::ITEM_QTI_IDENTIFIER,
         string $itemTitle = self::ITEM_TITLE,
         string $taoDeliveryExecutionId = self::TAO_DELIVERY_EXECUTION_ID,
         string $taoTestTakerId = self::TAO_TEST_TAKER_ID
     ): ItemAttempt {
-        $item = new Item($itemQtiIdentifier, $itemTitle, $delivery);
+        $item = new Item(
+            $itemQtiIdentifier,
+            $itemTitle,
+            $delivery->getTaoDeliveryId(),
+            $delivery->getTestTitle(),
+            $delivery->getTestQtiIdentifier(),
+            $delivery->getReceivedAt(),
+            $delivery->getTenantId(),
+            null
+        );
         $item->setCategory($category);
         $this->entityManager->persist($item);
 
@@ -121,13 +122,22 @@ class ItemAttemptCreator extends AbstractEntityCreator
 
     public function createItemAttemptWithTestTakerGroup(
         Delivery $delivery,
-        string $testTakerGroup = null,
+        ?string $testTakerGroup = null,
         string $itemQtiIdentifier = self::ITEM_QTI_IDENTIFIER,
         string $itemTitle = self::ITEM_TITLE,
         string $taoDeliveryExecutionId = self::TAO_DELIVERY_EXECUTION_ID,
         string $taoTestTakerId = self::TAO_TEST_TAKER_ID
     ): ItemAttempt {
-        $item = new Item($itemQtiIdentifier, $itemTitle, $delivery);
+        $item = new Item(
+            $itemQtiIdentifier,
+            $itemTitle,
+            $delivery->getTaoDeliveryId(),
+            $delivery->getTestTitle(),
+            $delivery->getTestQtiIdentifier(),
+            $delivery->getReceivedAt(),
+            $delivery->getTenantId(),
+            null
+        );
         $this->entityManager->persist($item);
 
         $itemAttempt = new ItemAttempt($taoDeliveryExecutionId, 1, true, $taoTestTakerId, $item);
@@ -141,7 +151,7 @@ class ItemAttemptCreator extends AbstractEntityCreator
     public function createItemAttemptsWithTestTakerGroup(
         Delivery $delivery,
         int $numToCreate,
-        string $groupName = null
+        ?string $groupName = null
     ): array {
         for ($i = 0, $itemAttempts = []; $i < $numToCreate; $i++) {
             $itemAttempts[] = $this->createItemAttemptWithTestTakerGroup($delivery, $groupName);

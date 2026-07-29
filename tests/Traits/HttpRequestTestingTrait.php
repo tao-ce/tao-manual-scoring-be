@@ -19,6 +19,7 @@ trait HttpRequestTestingTrait
     use JwtTestingTrait;
 
     protected KernelBrowser $client;
+    protected string $testTenantId = 'tenant-1';
 
     public function createPostRequestWithJsonBody(array $body, string $uri = '/uri'): Request
     {
@@ -30,22 +31,22 @@ trait HttpRequestTestingTrait
         );
     }
 
-    protected function sendGetRequest(string $uri, User $user = null, array $body = null, bool $isAuthenticated = true): JsonResponse
+    protected function sendGetRequest(string $uri, ?User $user = null, ?array $body = null, bool $isAuthenticated = true): JsonResponse
     {
         return $this->sendRequest(Request::METHOD_GET, $uri, $user, $body, $isAuthenticated);
     }
 
-    protected function sendPostRequest(string $uri, User $user = null, array $body = null, bool $isAuthenticated = true): JsonResponse
+    protected function sendPostRequest(string $uri, ?User $user = null, ?array $body = null, bool $isAuthenticated = true): JsonResponse
     {
         return $this->sendRequest(Request::METHOD_POST, $uri, $user, $body, $isAuthenticated);
     }
 
-    protected function sendPatchRequest(string $uri, User $user = null, array $body = null, bool $isAuthenticated = true): JsonResponse
+    protected function sendPatchRequest(string $uri, ?User $user = null, ?array $body = null, bool $isAuthenticated = true): JsonResponse
     {
         return $this->sendRequest(Request::METHOD_PATCH, $uri, $user, $body, $isAuthenticated);
     }
 
-    protected function sendDeleteRequest(string $uri, User $user = null, array $body = null, bool $isAuthenticated = true): JsonResponse
+    protected function sendDeleteRequest(string $uri, ?User $user = null, ?array $body = null, bool $isAuthenticated = true): JsonResponse
     {
         return $this->sendRequest(Request::METHOD_DELETE, $uri, $user, $body, $isAuthenticated);
     }
@@ -53,7 +54,7 @@ trait HttpRequestTestingTrait
     protected function sendRequest(
         string $method,
         string $uri,
-        User $user = null,
+        ?User $user = null,
         ?array $body = null,
         bool $isAuthenticated = true,
         array $parameters = [],
@@ -62,7 +63,7 @@ trait HttpRequestTestingTrait
         $headers = [];
 
         if ($isAuthenticated) {
-            $headers['HTTP_AUTHORIZATION'] = sprintf('Bearer %s', $this->createJwtToken($user));
+            $headers['HTTP_AUTHORIZATION'] = sprintf('Bearer %s', $this->createJwtToken($user, $this->testTenantId));
         }
 
         $this->client->request(

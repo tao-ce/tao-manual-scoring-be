@@ -13,9 +13,12 @@ use App\Validator\Exception\RequestValidationException;
 use App\Validator\Task\PostTaskRequestValidator;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpFoundation\Request;
+use App\Tests\Traits\SqlCountingTrait;
 
 final class PostTaskRequestValidatorTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     /** @var PostTaskRequestValidator */
     private $subject;
 

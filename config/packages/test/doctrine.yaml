@@ -17,3 +17,4 @@ doctrine:
         server_version: '3.32.3'
         driver: 'pdo_sqlite'
         url: 'sqlite:///%kernel.project_dir%/var/test.db3'
+        logging: true

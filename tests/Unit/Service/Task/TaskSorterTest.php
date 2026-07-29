@@ -17,6 +17,7 @@ use App\Domain\Entity\Task;
 use App\Domain\Exception\TaskSorterException;
 use App\Domain\ValueObject\TaskType;
 use App\Repository\ItemAttemptRepository;
+use App\Repository\TestAttemptRepository;
 use App\Service\Task\TaskSorter;
 use App\Service\Task\TaskSorter\SortBy\SortByDeliveryId;
 use App\Service\Task\TaskSorter\SortBy\SortByItemOrderNumber;
@@ -33,7 +34,10 @@ final class TaskSorterTest extends TestCase
     {
         $this->taskSorter = new TaskSorter(
             new TaskSorter\SortGroup(),
-            new TaskSorter\GetDeliveryId($this->createMock(ItemAttemptRepository::class))
+            new TaskSorter\GetDeliveryId(
+                $this->createMock(ItemAttemptRepository::class),
+                $this->createMock(TestAttemptRepository::class)
+            )
         );
     }
 
@@ -241,28 +245,36 @@ final class TaskSorterTest extends TestCase
         $tasks = [];
         $deliveryIds = [];
         foreach ($data as $id => $task) {
-            $tasks[$id] = new Task(
-                new ItemAttempt(
-                    'tao_delivery_execution_id',
-                    1,
-                    true,
-                    'tao_test_taker_id',
-                    new Item(
-                        'qti_identifier',
-                        $task['title'],
-                        $task['tao_delivery_id'],
-                        'test_title',
-                        'test_qti_identifier',
-                        new DateTime('now'),
-                        'tenant-1',
-                        'locale_1',
-                        $task['order_number']
-                    )
-                ),
+
+            $item = new Item(
+                'qti_identifier',
+                $task['title'],
+                $task['tao_delivery_id'],
+                'test_title',
+                'test_qti_identifier',
+                new DateTime('now'),
+                'tenant-1',
+                'locale_1',
+                $task['order_number']
+            );
+
+            $itemAttempt = new ItemAttempt(
+                'tao_delivery_execution_id',
+                1,
+                true,
+                'tao_test_taker_id',
+                $item
+            );
+
+            $taskObject = new Task(
                 TaskType::scoring(),
                 'user-1',
                 'session-1'
             );
+
+            $taskObject->setItemAttempt($itemAttempt);
+
+            $tasks[$id] = $taskObject;
             $tasks[$id]->setStatus($task['status']);
 
             $deliveryIds[$task['tao_delivery_id']] = $task['delivery_order_number'];

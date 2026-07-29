@@ -110,13 +110,15 @@ class SessionTokenTest extends TestCase
         self::assertSame('value4', $data['param4']);
     }
 
-    public function testUpdateScoringStrategy(): void
+    public function testHydrateFromClaimData(): void
     {
         self::assertSame(self::DEFAULT_DATA, $this->subject->getData());
 
-        $this->subject->updateScoringStrategy([
+        $this->subject->hydrateFromClaimData([
             CustomClaimValidator::DATA_SCORING_STRATEGY => 'value3',
             CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS => ['value4'],
+            CustomClaimValidator::DATA_IS_APPEAL => true,
+            CustomClaimValidator::DATA_SCORING_MODE => 'item',
         ]);
 
         $data = $this->subject->getData();
@@ -124,6 +126,9 @@ class SessionTokenTest extends TestCase
         self::assertSame('value2', $data['param2']);
         self::assertArrayNotHasKey(CustomClaimValidator::DATA_SCORING_STRATEGY, $data);
         self::assertArrayNotHasKey(CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS, $data);
+        self::assertArrayNotHasKey(CustomClaimValidator::DATA_SCORING_MODE, $data);
+        self::assertArrayNotHasKey(CustomClaimValidator::DATA_IS_APPEAL, $data);
+        self::assertTrue($this->subject->isAppeal());
         self::assertSame('value3', $this->subject->getScoringStrategy());
         self::assertSame(['value4'], $this->subject->getScoringStrategySettings());
     }

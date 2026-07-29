@@ -52,13 +52,8 @@ class WorkflowUsersFixture extends Fixture
                 $roles
             );
 
-            $this->setId($user, $userReference);
-
-            $manager->persist($user);
-            $this->setReference($userReference, $user);
+            $this->setLocalReference($userReference, $user);
         }
-
-        $manager->flush();
     }
 
     private function getUsersData(): array

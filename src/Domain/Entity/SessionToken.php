@@ -15,11 +15,23 @@ use App\Lti\Payload\Processor\Validator\CustomClaimValidator;
 
 class SessionToken extends AbstractEntity
 {
+    public const MODE_ALL = 'all';
+    public const MODE_TEST = 'test';
+    public const MODE_ITEM = 'item';
+    private const EXCLUDED_CLAIM_KEYS_NAMES = [
+        CustomClaimValidator::DATA_SCORING_STRATEGY,
+        CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS,
+        'appeal' => CustomClaimValidator::DATA_IS_APPEAL,
+        CustomClaimValidator::DATA_EXTERNAL_SESSION_ID,
+    ];
     private array $data = [];
     private ?string $userId = null;
-    private ?string $tenantId = null;
+    protected ?string $tenantId = null;
     private ?string $scoringStrategy = null;
     private ?array $scoringStrategySettings = null;
+    private bool $appeal = false;
+    private ?string $externalSessionId = null;
+    private bool $isInterrupted = false;
     private ?array $errors = null;
 
     public function getId(): SessionTokenId
@@ -132,16 +144,14 @@ class SessionToken extends AbstractEntity
         return $this;
     }
 
-    public function updateScoringStrategy(array $additionalParameters): array
+    public function hydrateFromClaimData(array $additionalParameters): array
     {
-        if (isset($additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY])) {
-            $this->scoringStrategy = $additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY];
-            unset($additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY]);
-        }
-
-        if (isset($additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS])) {
-            $this->scoringStrategySettings = $additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS];
-            unset($additionalParameters[CustomClaimValidator::DATA_SCORING_STRATEGY_SETTINGS]);
+        foreach (self::EXCLUDED_CLAIM_KEYS_NAMES as $entityKey => $claimKey) {
+            if (isset($additionalParameters[$claimKey])) {
+                $key = is_string($entityKey) ? $entityKey : $claimKey;
+                $this->$key = $additionalParameters[$claimKey];
+                unset($additionalParameters[$claimKey]);
+            }
         }
 
         return $additionalParameters;
@@ -160,6 +170,68 @@ class SessionToken extends AbstractEntity
             $log,
             $errorData,
         ];
+
+        return $this;
+    }
+    public function isScoringModeTest(): bool
+    {
+        $scoringMode = $this->getDatum(CustomClaimValidator::DATA_SCORING_MODE);
+
+        return $scoringMode === self::MODE_TEST;
+    }
+
+    public function isScoringModeItem(): bool
+    {
+        $scoringMode = $this->getDatum(CustomClaimValidator::DATA_SCORING_MODE);
+
+        return $scoringMode === self::MODE_ITEM || $scoringMode === null;
+    }
+
+    public function isScoringModeAll(): bool
+    {
+        $scoringMode = $this->getDatum(CustomClaimValidator::DATA_SCORING_MODE);
+
+        return $scoringMode === self::MODE_ALL;
+    }
+
+    public function getScorersToReview(): ?array
+    {
+        return $this->getDatum(CustomClaimValidator::DATA_SCORERS_TO_REVIEW);
+    }
+
+    public function isAppeal(): bool
+    {
+        return $this->appeal;
+    }
+
+    public function isAdministrative(): bool
+    {
+        return (bool)($this->getDatum(CustomClaimValidator::DATA_IS_ADMINISTRATIVE) ?? false);
+    }
+
+    public function isReadOnly(): bool
+    {
+        return (bool)($this->getDatum(CustomClaimValidator::DATA_IS_READ_ONLY) ?? false);
+    }
+
+    public function getExternalSessionId(): ?string
+    {
+        return $this->externalSessionId;
+    }
+
+    public function setExternalSessionId(?string $externalSessionId): void
+    {
+        $this->externalSessionId = $externalSessionId;
+    }
+
+    public function isInterrupted(): bool
+    {
+        return $this->isInterrupted;
+    }
+
+    public function setIsInterrupted(bool $interrupted): self
+    {
+        $this->isInterrupted = $interrupted;
 
         return $this;
     }

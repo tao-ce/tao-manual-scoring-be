@@ -7,23 +7,20 @@
 
 namespace App\Tests\Traits;
 
-use App\Domain\Entity\Delivery;
-use App\Domain\Entity\Enrollment;
 use App\Domain\Entity\Item;
 use App\Domain\Entity\ItemAttempt;
-use App\Domain\Entity\OutcomeDeclaration;
-use App\Domain\Entity\ScoringProject;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\TaskScore;
 use App\Domain\Entity\User;
-use App\Domain\ValueObject\Id\EntityId;
+use App\Model\Delivery;
+use App\Tests\Entity\ScoringProject;
+use App\Model\OutcomeDeclaration\OutcomeDeclaration;
 use Doctrine\Common\DataFixtures\AbstractFixture;
-use InvalidArgumentException;
 use LogicException;
 
 /**
- * @method Delivery|Enrollment|Item|ItemAttempt|OutcomeDeclaration|ScoringProject|Task|TaskScore|User getReference(string $reference)
- * @method Delivery|Enrollment|Item|ItemAttempt|OutcomeDeclaration|ScoringProject|Task|TaskScore|User getFixtureByReference(string $reference)
+ * @method Delivery|Item|ItemAttempt|OutcomeDeclaration|ScoringProject|Task|TaskScore|User getReference(string $reference)
+ * @method Delivery|Item|ItemAttempt|OutcomeDeclaration|ScoringProject|Task|TaskScore|User getFixtureByReference(string $reference)
  */
 trait FixtureReferenceResolverTrait
 {
@@ -47,6 +44,11 @@ trait FixtureReferenceResolverTrait
         return $this->getByReference($taskReference, Task::class);
     }
 
+    public function getScoringProjectByReference(string $scoringProjectReference): ScoringProject
+    {
+        return $this->getByReference($scoringProjectReference, ScoringProject::class);
+    }
+
     public function getUserByReference(string $userReference): User
     {
         return $this->getByReference($userReference, User::class);
@@ -58,7 +60,7 @@ trait FixtureReferenceResolverTrait
     public function getByReference(string $reference, string $className)
     {
         if ($this instanceof AbstractFixture) {
-            return $this->getReference($reference);
+            return $this->getReference($reference, $className);
         }
 
         foreach (array_merge([$this], class_parents($this)) as $class) {

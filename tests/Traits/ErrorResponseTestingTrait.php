@@ -17,10 +17,10 @@ trait ErrorResponseTestingTrait
     protected function assertJsonError(
         Response $response,
         int $expectedStatusCode,
-        string $expectedErrorMsg = null,
-        string $expectedErrorCode = null,
-        string $expectedTranslationKey = null,
-        array $expectedTranslationParams = null
+        ?string $expectedErrorMsg = null,
+        ?string $expectedErrorCode = null,
+        ?string $expectedTranslationKey = null,
+        ?array $expectedTranslationParams = null
     ): void {
         self::assertEquals(
             $expectedStatusCode,
@@ -107,7 +107,7 @@ trait ErrorResponseTestingTrait
         $this->assertJsonError($response, Response::HTTP_FORBIDDEN, $expectedErrorMessage);
     }
 
-    protected function assertNotFoundError(Response $response, string $errorMessage, string $errorCode = null): void
+    protected function assertNotFoundError(Response $response, string $errorMessage, ?string $errorCode = null): void
     {
         $this->assertJsonError($response, Response::HTTP_NOT_FOUND, $errorMessage, $errorCode);
     }

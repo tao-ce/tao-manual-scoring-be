@@ -90,14 +90,24 @@ class CancelledTasksMonitor
         return $this->taskRepository->findTaskAssignedToUser(new TaskId($currentTaskId), $user);
     }
 
-    private function getCurrentTaskId(Request $request): ?string
+    public function getCurrentTaskId(Request $request): ?string
     {
         $currentTaskId = null;
 
         if ($request->query->has(self::PARAMETER_CURRENT_TASK)) {
             $currentTaskId = $request->query->get(self::PARAMETER_CURRENT_TASK);
-        } else if (isset($request->toArray()[self::PARAMETER_CURRENT_TASK])) {
-            $currentTaskId = $request->toArray()[self::PARAMETER_CURRENT_TASK];
+        } elseif ($request->getContent() !== '') {
+            try {
+                $body = $request->toArray();
+                if (isset($body[self::PARAMETER_CURRENT_TASK])) {
+                    $currentTaskId = $body[self::PARAMETER_CURRENT_TASK];
+                }
+            } catch (\JsonException $exception) {
+                $this->logger->debug(
+                    'Unable to parse request body as JSON when looking for currentTask parameter',
+                    ['exception' => $exception->getMessage()]
+                );
+            }
         }
 
         return $currentTaskId;

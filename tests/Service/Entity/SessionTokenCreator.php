@@ -19,12 +19,18 @@ final class SessionTokenCreator extends AbstractEntityCreator
         $sessionToken = new SessionToken();
 
         if (null !== $user) {
-            $sessionToken->setUser($user);
+            $sessionToken->setUserId($user->getUsername());
         }
 
         if (null !== $data) {
             $sessionToken->setData($data);
         }
+
+        $tenantId = $data['tenantId'] ?? null;
+        if ($tenantId === null && $user !== null) {
+            $tenantId = 'tenant-1';
+        }
+        $sessionToken->setTenantId($tenantId);
 
         $this->entityManager->persist($sessionToken);
         $this->entityManager->flush();

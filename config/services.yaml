@@ -43,6 +43,7 @@ parameters:
     elasticsearch.default_host: '%env(string:default:DEFAULT_ELASTICSEARCH_HOST:ELASTICSEARCH_HOST)%'
     elasticsearch.default_port: '%env(int:default:DEFAULT_ELASTICSEARCH_PORT:ELASTICSEARCH_PORT)%'
     datastore.default_item_results_index: '%env(string:default:DEFAULT_DATASTORE_ITEM_RESULTS_INDEX:DATASTORE_ITEM_RESULTS_INDEX)%'
+
 services:
     _defaults:
         autowire: true
@@ -175,3 +176,6 @@ services:
     App\Command\Scores\Reconcile\ManualScoringReconciliation\ManualScoringReconciliation:
         arguments:
             $dataStoreItemResultsIndex: '%env(default:datastore.default_item_results_index:DATASTORE_ITEM_RESULTS_INDEX)%'
+
+    monolog.formatter.gcloud_json:
+        class: Monolog\Formatter\GoogleCloudLoggingFormatter

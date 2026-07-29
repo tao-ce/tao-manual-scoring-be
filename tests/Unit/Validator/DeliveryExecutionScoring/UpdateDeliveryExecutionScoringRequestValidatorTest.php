@@ -53,6 +53,15 @@ class UpdateDeliveryExecutionScoringRequestValidatorTest extends TestCase
         $this->assertTrue($this->validator->getSuspicious($request, null));
     }
 
+    public function testGetNotEnoughBasisForAssessment()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'notEnoughBasisForAssessment' => true
+        ]));
+
+        $this->assertTrue($this->validator->getNotEnoughBasisForAssessment($request, null));
+    }
+
     public function testItThrowsExceptionOnGetInvalidNote()
     {
         $request = new Request([], [], [], [], [], [], json_encode([
@@ -81,6 +90,18 @@ class UpdateDeliveryExecutionScoringRequestValidatorTest extends TestCase
     {
         $request = new Request([], [], [], [], [], [], json_encode([
             'suspicious' => 1
+        ]));
+
+        $this->expectException(RequestValidationException::class);
+        $this->expectExceptionMessage('This value should be of type bool.');
+
+        $this->validator->getSuspicious($request, null);
+    }
+
+    public function testItThrowsExceptionOnGetNotEnoughBasisForAssessment()
+    {
+        $request = new Request([], [], [], [], [], [], json_encode([
+            'notEnoughBasisForAssessment' => 1
         ]));
 
         $this->expectException(RequestValidationException::class);

@@ -13,13 +13,13 @@ class ApiAccessTokenRequestFilter extends AbstractRequestFilter
 {
     public function isSatisfiedBy(string $endpoint): bool
     {
-        return $endpoint === '/api/v1/auth/token/create';
+        return $endpoint === '/api/v1/auth/token/exchange';
     }
 
     public function processRequest(string $requestBody): string
     {
         try {
-            $result = $this->maskJsonField($requestBody, ['password']);
+            $result = $this->maskJsonField($requestBody, ['password', 'sessionToken']);
         } finally {
             return $result ?? $requestBody;
         }

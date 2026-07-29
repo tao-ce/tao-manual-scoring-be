@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2025 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2026 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -10,10 +10,15 @@ namespace Action\DeliveryExecutionScoring;
 use App\Action\DeliveryExecutionScoring\UpdateDeliveryExecutionScoringAction;
 use App\Domain\Entity\DeliveryExecutionScoring;
 use App\Repository\DeliveryExecutionScoringRepository;
+use App\Repository\TaskRepository;
 use App\Responder\SerializerResponder;
 use App\Security\Voter\DeliveryExecutionScoringVoter;
 use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringUpdater;
+use App\Service\Session\SessionInterruptionChecker;
+use App\Service\Task\TaskStatusUpdater;
 use App\Validator\DeliveryExecutionScoring\UpdateDeliveryExecutionScoringRequestValidator;
+use Doctrine\ORM\EntityManager;
+use Doctrine\ORM\EntityManagerInterface;
 use Exception;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -32,8 +37,13 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
     private DeliveryExecutionScoringRepository $deliveryExecutionScoringRepository;
     private DeliveryExecutionScoringUpdater $deliveryExecutionScoringUpdater;
     private UpdateDeliveryExecutionScoringRequestValidator $updateDeliveryExecutionScoringRequestValidator;
+
+    private TaskStatusUpdater $taskStatusUpdater;
+    private TaskRepository $taskRepository;
+    private EntityManagerInterface $entityManager;
     private Security $security;
     private LoggerInterface $logger;
+    private SessionInterruptionChecker $sessionInterruptionChecker;
     private UpdateDeliveryExecutionScoringAction $subject;
     protected function setUp(): void
     {
@@ -43,6 +53,10 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
         $this->deliveryExecutionScoring = $this->createMock(DeliveryExecutionScoring::class);
         $this->request = $this->createMock(Request::class);
         $this->responder = $this->createMock(SerializerResponder::class);
+        $this->taskStatusUpdater = $this->createMock(TaskStatusUpdater::class);
+        $this->taskRepository = $this->createMock(TaskRepository::class);
+        $this->entityManager = $this->createMock(EntityManager::class);
+        $this->sessionInterruptionChecker = $this->createMock(SessionInterruptionChecker::class);
 
         $this->security = $this->createMock(Security::class);
         $this->logger = $this->createMock(LoggerInterface::class);
@@ -51,9 +65,13 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
             $this->responder,
             $this->deliveryExecutionScoringRepository,
             $this->deliveryExecutionScoringUpdater,
+            $this->taskStatusUpdater,
+            $this->taskRepository,
+            $this->entityManager,
             $this->updateDeliveryExecutionScoringRequestValidator,
             $this->security,
-            $this->logger
+            $this->logger,
+            $this->sessionInterruptionChecker
         );
     }
 
@@ -97,6 +115,16 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
      */
     public function testInvokeThrowsException(): void
     {
+        $this->deliveryExecutionScoring
+            ->expects(self::atLeastOnce())
+            ->method('getUserId')
+            ->willReturn('userId');
+
+        $this->sessionInterruptionChecker
+            ->expects(self::once())
+            ->method('check')
+            ->with('userId', self::TENANT_ID);
+
         $this
             ->security
             ->expects(self::atLeastOnce())
@@ -115,6 +143,11 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
             ->method('getSuspicious')
             ->willReturn(false);
 
+        $this->updateDeliveryExecutionScoringRequestValidator
+            ->expects(self::once())
+            ->method('getNotEnoughBasisForAssessment')
+            ->willReturn(false);
+
         $this
             ->deliveryExecutionScoringUpdater
             ->expects(self::once())
@@ -124,6 +157,11 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
         $this->deliveryExecutionScoring
             ->expects(self::once())
             ->method('isSuspicious')
+            ->willReturn(false);
+
+        $this->deliveryExecutionScoring
+            ->expects(self::exactly(2))
+            ->method('hasNotEnoughBasisForAssessment')
             ->willReturn(false);
 
         $this->expectException(Exception::class);
@@ -139,6 +177,16 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
      */
     public function testInvoke(): void
     {
+        $this->deliveryExecutionScoring
+            ->expects(self::atLeastOnce())
+            ->method('getUserId')
+            ->willReturn('userId');
+
+        $this->sessionInterruptionChecker
+            ->expects(self::once())
+            ->method('check')
+            ->with('userId', self::TENANT_ID);
+
         $this
             ->security
             ->expects(self::atLeastOnce())
@@ -157,6 +205,11 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
             ->method('getSuspicious')
             ->willReturn(false);
 
+        $this->updateDeliveryExecutionScoringRequestValidator
+            ->expects(self::exactly(2))
+            ->method('getNotEnoughBasisForAssessment')
+            ->willReturn(false);
+
         $this
             ->deliveryExecutionScoringUpdater
             ->expects(self::once())
@@ -169,6 +222,11 @@ class UpdateDeliveryExecutionScoringActionTest extends TestCase
         $this->deliveryExecutionScoring
             ->expects(self::once())
             ->method('isSuspicious')
+            ->willReturn(false);
+
+        $this->deliveryExecutionScoring
+            ->expects(self::exactly(2))
+            ->method('hasNotEnoughBasisForAssessment')
             ->willReturn(false);
 
         $this

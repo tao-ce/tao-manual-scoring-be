@@ -24,6 +24,7 @@ use App\Service\Task\TaskCollectionGetter;
 use App\Service\Task\TaskStatusUpdater;
 use App\Service\Task\TaskSubmitter;
 use App\Service\TaskSubmission\TaskSubmissionCreator;
+use Carbon\Carbon;
 use OAT\Library\GraderMessengerBridge\Context\ScoreContext;
 use OAT\Library\GraderMessengerBridge\Context\ScoreContextCollection;
 use PHPUnit\Framework\TestCase;
@@ -95,7 +96,6 @@ final class TaskSubmitterTest extends TestCase
         $userMock = $this->createMock(User::class);
         $userMock->method('getUsername')->willReturn('username-1');
 
-
         $itemAttemptMock = $this->createMock(ItemAttempt::class);
         $itemAttemptMock
             ->method('getTaoDeliveryExecutionId')
@@ -105,6 +105,17 @@ final class TaskSubmitterTest extends TestCase
         $taskMock
             ->method('getItemAttempt')
             ->willReturn($itemAttemptMock);
+        $taskMock
+            ->method('getTaoDeliveryExecutionId')
+            ->willReturn('delivery-execution-1');
+
+        $taskMock
+            ->method('isAppeal')
+            ->willReturn(false);
+
+        $taskMock
+            ->method('getCreatedAt')
+            ->willReturn(Carbon::now());
 
         $sessionTokenMock = $this->createMock(SessionToken::class);
 
@@ -134,7 +145,7 @@ final class TaskSubmitterTest extends TestCase
         $this->scoreContextCollectionFactoryMock
             ->expects(self::once())
             ->method('create')
-            ->with($taskCollection)
+            ->with($taskCollection, false)
             ->willReturn($scoreContextCollection);
 
         $this->messageBusMock
@@ -154,12 +165,22 @@ final class TaskSubmitterTest extends TestCase
 
         $sessionTokenMock
             ->expects($this->once())
+            ->method('isAppeal')
+            ->willReturn(false);
+
+        $sessionTokenMock
+            ->expects($this->once())
             ->method('getScoringStrategy')
             ->willReturn('strategy');
         $sessionTokenMock
             ->expects($this->once())
             ->method('getScoringStrategySettings')
             ->willReturn(['settings' => 'settings']);
+
+        $sessionTokenMock
+            ->expects($this->once())
+            ->method('isAdministrative')
+            ->willReturn(false);
 
         $this->sessionTokenRepositoryMock
             ->expects(self::once())
@@ -170,19 +191,23 @@ final class TaskSubmitterTest extends TestCase
         $deliveryExecutionScoringMock =  $this->createMock(DeliveryExecutionScoring::class);
 
         $this->deliveryExecutionScoringRepositoryMock
-            ->method('findByTaoDeliveryExecutionIdAndUserId')
-            ->with('delivery-execution-1', 'username-1')
-            ->willReturn($deliveryExecutionScoringMock);
+            ->method('findByTaoDeliveryExecutionIdsAndUserId')
+            ->with(['delivery-execution-1'], 'username-1', false)
+            ->willReturn([$deliveryExecutionScoringMock]);
 
         $this->loggerMock
             ->expects(self::exactly(3))
             ->method('info')
             ->withConsecutive(
-                ['[T:tenant-1] Submitting 1 tasks of deliveryExecutionId delivery-execution-1',[]],
+                ['[T:tenant-1] Submitting 1 tasks of deliveryExecutionId delivery-execution-1', []],
                 ['[T:tenant-1] Results of scoring 1 tasks were successfully sent to the scoring service', []],
                 ['[T:tenant-1] Tasks statuses updated', []],
             );
 
-        $this->taskSubmitter->submitTasksOfUserLti($userMock, 'score', 'tenant-1');
+        $result = $this->taskSubmitter->submitTasksOfUserLti($userMock, 'score', 'tenant-1');
+
+        self::assertInstanceOf(TaskCollection::class, $result);
+        self::assertCount(1, $result);
+        self::assertSame($taskMock, $result->first());
     }
 }

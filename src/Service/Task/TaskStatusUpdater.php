@@ -10,16 +10,22 @@ declare(strict_types=1);
 namespace App\Service\Task;
 
 use App\Domain\Entity\Task;
+use App\Domain\ValueObject\Id\SessionTokenId;
+use App\Repository\SessionTokenRepository;
 use App\Repository\TaskRepository;
+use App\Service\Log\ActivityLoggerService;
 use Carbon\Carbon;
+use Psr\Log\LoggerInterface;
 
-class TaskStatusUpdater
+readonly class TaskStatusUpdater
 {
-    private TaskRepository $taskRepository;
-
-    public function __construct(TaskRepository $taskRepository)
+    public function __construct(
+        private TaskRepository $taskRepository,
+        private ActivityLoggerService $activityLoggerService,
+        private SessionTokenRepository $sessionTokenRepository,
+        private LoggerInterface $logger
+    )
     {
-        $this->taskRepository = $taskRepository;
     }
 
     public function updateStatusSubmitted(Task ...$task): void
@@ -37,6 +43,11 @@ class TaskStatusUpdater
         $this->updateStatus(Task::STATUS_SCORED, ...$task);
     }
 
+    public function updateStatusUnscored(Task ...$task): void
+    {
+        $this->updateStatus(Task::STATUS_UNSCORED, ...$task);
+    }
+
     public function updateStatusCancelled(Task ...$task): void
     {
         $this->updateStatus(Task::STATUS_CANCELLED, ...$task);
@@ -48,16 +59,53 @@ class TaskStatusUpdater
             return;
         }
 
+        $submittedAt = $status === Task::STATUS_SUBMITTED ? Carbon::now() : null;
+        $taskIds = [];
         foreach ($tasks as $task) {
+            $taskIds[] = $task->getId()->asString();
             $task->setStatus($status);
 
-            if($status === Task::STATUS_SUBMITTED) {
-                $task->setSubmittedAt(Carbon::now());
+            if ($submittedAt !== null) {
+                $task->setSubmittedAt($submittedAt);
             }
-
-            $this->taskRepository->persist($task);
         }
 
-        $this->taskRepository->flush();
+        $this->taskRepository->bulkUpdateStatusByIds($taskIds, $status, $submittedAt);
+
+        $this->logStatusUpdateActivity($status, $taskIds, ...$tasks);
+    }
+
+    private function logStatusUpdateActivity(string $status, array $taskIds, Task ...$tasks): void
+    {
+        try {
+            $sessionTokenId = $this->taskRepository->findFirstSessionTokenIdByTaskIds($taskIds);
+
+            if (null === $sessionTokenId) {
+                $this->logger->info(sprintf(
+                    'Session token for tasks %s was not found on bulk status update to \'%s\'. Activity log entry will not be generated.',
+                    implode(', ', $taskIds),
+                    $status
+                ));
+
+                return;
+            }
+
+            $sessionToken = $this->sessionTokenRepository->findById(new SessionTokenId($sessionTokenId));
+
+            $this->activityLoggerService->logTasksAction(
+                ActivityLoggerService::ACTION_STATUS_UPDATE,
+                $sessionToken->getUserId(),
+                $sessionToken->isAdministrative(),
+                $sessionToken->getTenantId(),
+                ...$tasks
+            );
+        } catch (\Throwable $e) {
+            $this->logger->info(sprintf(
+                'Activity log entry will not be generated for tasks %s on bulk status update to \'%s\': %s',
+                implode(', ', $taskIds),
+                $status,
+                $e->getMessage()
+            ));
+        }
     }
 }

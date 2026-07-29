@@ -9,10 +9,14 @@ declare(strict_types=1);
 
 namespace App\MessageHandler\Command;
 
+use App\Domain\Collection\ItemAttemptCollection;
 use App\Domain\Collection\TaskCollection;
+use App\Domain\Collection\TestAttemptCollection;
 use App\Domain\Entity\ItemAttempt;
 use App\Domain\Entity\SessionToken;
 use App\Domain\Entity\Task;
+use App\Domain\Entity\TestAttempt;
+use App\Domain\Exception\EntityIdIsNotSetException;
 use App\Domain\Exception\SessionTokenNotFoundException;
 use App\Domain\Message\Command\CreateLtiTasksCommand;
 use App\Domain\Message\Event\LtiTasksCreatedEvent;
@@ -21,6 +25,7 @@ use App\Domain\ValueObject\TaskType;
 use App\Repository\ItemAttemptRepository;
 use App\Repository\SessionTokenRepository;
 use App\Repository\TaskRepository;
+use App\Repository\TestAttemptRepository;
 use App\Service\Task\TaskCreator;
 use App\Service\Task\TaskSorter;
 use App\Service\Task\TaskUpdater;
@@ -39,6 +44,7 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
     public function __construct(
         private SessionTokenRepository $sessionTokenRepository,
         private ItemAttemptRepository  $itemAttemptRepository,
+        private TestAttemptRepository $testAttemptRepository,
         private TaskRepository         $taskRepository,
         private TaskCreator            $taskCreator,
         private TaskUpdater            $taskUpdater,
@@ -57,64 +63,100 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
     {
         $session            = $this->getSessionToken($message->getSessionId());
         $taskType           = $message->isReview() ? TaskType::review() : TaskType::scoring();
-        $itemAttemptsIds    = $message->getItemAttemptIds();
-        $tenantId           = $session->getTenantId();
 
-        $attemptsCount  = count($itemAttemptsIds);
-        $itemAttempts   = $this->itemAttemptRepository->findAllBydIds($itemAttemptsIds);
-
-        if (count($itemAttempts) !== $attemptsCount) {
-            $this->logger->info(
+        //TODO: for now we support only one type at a time
+        if (!empty($message->getTestAttemptIds())) {
+            $this->logger->debug(
                 sprintf(
-                    '[T:%s] Unable to create tasks: Item attempts with IDs (%s) were not loaded from database',
-                    $tenantId,
-                    implode(', ', $itemAttemptsIds)
+                    '[T:%s] `%s` Tasks will be created from %d Test Attempts with IDs (%s)',
+                    $message->getTenantId(),
+                    $taskType->asString(),
+                    count($message->getTestAttemptIds()),
+                    implode(', ', $message->getTestAttemptIds()),
                 )
             );
 
-            throw new RuntimeException('Item attempts were not loaded');
+            $tasksCollection = $this->createTasksFromTestAttempts(
+                $this->getTestAttempts($message->getTestAttemptIds(), $message->getTenantId()),
+                $session,
+                $taskType,
+                $session->getDatum(self::DATA_SCORING_LIMIT)
+            );
+
+        } else {
+            $this->logger->debug(
+                sprintf(
+                    '[T:%s] `%s` Tasks will be created from %d Item Attempts with IDs (%s)',
+                    $message->getTenantId(),
+                    $taskType->asString(),
+                    count($message->getItemAttemptIds()),
+                    implode(', ', $message->getItemAttemptIds()),
+                )
+            );
+
+            $tasksCollection = $this->createTasksFromItemAttempts(
+                $this->getItemAttempts($message->getItemAttemptIds(), $message->getTenantId()),
+                $session,
+                $taskType,
+                $session->getDatum(self::DATA_SCORING_LIMIT)
+            );
+
         }
+
+        $this->saveTasks(
+            $this->sortTasks($tasksCollection, $session)
+        );
 
         $this->logger->debug(
             sprintf(
-                '[T:%s] `%s` Tasks will be created from %d Item Attempts with IDs (%s)',
-                $tenantId,
-                $taskType->asString(),
-                $attemptsCount,
-                implode(', ', $itemAttemptsIds),
+                '[T:%s] Task sorted and saved',
+                $session->getTenantId(),
             )
         );
 
+        $this->dispatchLtiTasksCreatedEvent($session->getId());
+    }
+
+    private function createTasksFromItemAttempts(ItemAttemptCollection $itemAttempts, SessionToken $session, TaskType $taskType, ?int $limit = null): TaskCollection
+    {
         $tasksCollection = new TaskCollection();
 
         $totalCreatedUpdated = 0;
         $totalCreated = 0;
 
+        $hasExistingTasks = $this->taskRepository->countAllByItemAttemptsAndUserIdAndTaskType(
+            $itemAttempts,
+            $session->getUserId(),
+            $taskType
+        ) > 0;
 
-        $scoringLimit = $session->getDatum(self::DATA_SCORING_LIMIT);
-
+        //TODO: limit has to be applied to both test and item level together
         /** @var $itemAttempt ItemAttempt */
         foreach ($itemAttempts as $itemAttempt) {
 
-            if ($scoringLimit > 0 && $totalCreatedUpdated >= $scoringLimit) {
+            if ($limit > 0 && $totalCreatedUpdated >= $limit) {
                 $this->logger->debug(
                     sprintf(
                         '[T:%s] Tasks limit of %s reached, finishing Tasks creation',
                         $session->getTenantId(),
-                        $scoringLimit,
+                        $limit,
                     )
                 );
 
                 break;
             }
 
-            if ($this->wereTasksCreatedBefore($itemAttempt, $session->getUserId(), $taskType)) {
+            if ($hasExistingTasks && $this->wereItemAttemptTasksCreatedBefore($itemAttempt, $session, $taskType)) {
                 $totalCreatedUpdated += $this->reopenTasksForItemAttempt($session, $itemAttempt, $taskType, $tasksCollection);
 
                 continue;
             }
 
-            $newTask = $this->createTask(
+            if($session->isReadOnly() && !$session->isAdministrative()) {
+                continue;
+            }
+
+            $newTask = $this->createTaskForItemAttempt(
                 $itemAttempt,
                 $session,
                 $taskType
@@ -129,24 +171,114 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
 
         $this->logger->debug(
             sprintf(
-                '[T:%s] Task building process has been finished. %d New Tasks are created in total',
-                $tenantId,
+                '[T:%s] Task building process for ItemAttempts has been finished. %d New Tasks are created in total',
+                $session->getTenantId(),
                 $totalCreated
             )
         );
 
-        $this->saveTasks(
-            $this->sortTasks($tasksCollection, $session)
-        );
+        return $tasksCollection;
+    }
+
+    private function createTasksFromTestAttempts(TestAttemptCollection $testAttempts, SessionToken $session, TaskType $taskType, ?int $limit = null): TaskCollection
+    {
+        $tasksCollection = new TaskCollection();
+
+        $totalCreatedUpdated = 0;
+        $totalCreated = 0;
+
+        $hasExistingTasks = $this->taskRepository->countAllByTestAttemptsAndUserIdAndTaskType(
+            $testAttempts,
+            $session->getUserId(),
+            $taskType
+        ) > 0;
+
+        //TODO: limit has to be applied to both test and item level together
+        /** @var $testAttempt TestAttempt */
+        foreach ($testAttempts as $testAttempt) {
+
+            if ($limit > 0 && $totalCreatedUpdated >= $limit) {
+                $this->logger->debug(
+                    sprintf(
+                        '[T:%s] Tasks limit of %s reached, finishing Tasks creation',
+                        $session->getTenantId(),
+                        $limit,
+                    )
+                );
+
+                break;
+            }
+
+            if ($hasExistingTasks && $this->wereTestAttemptTasksCreatedBefore($testAttempt, $session, $taskType)) {
+                $totalCreatedUpdated += $this->reopenTasksForTestAttempt($session, $testAttempt, $taskType, $tasksCollection);
+
+                continue;
+            }
+
+            if($session->isReadOnly()) {
+                continue;
+            }
+
+            $newTask = $this->createTaskForTestAttempt(
+                $testAttempt,
+                $session,
+                $taskType
+            );
+
+            if (null !== $newTask) {
+                $tasksCollection->add($newTask);
+                $totalCreated++;
+                $totalCreatedUpdated++;
+            }
+        }
 
         $this->logger->debug(
             sprintf(
-                '[T:%s] Task sorted and saved',
-                $tenantId,
+                '[T:%s] Task building process for ItemAttempts has been finished. %d New Tasks are created in total',
+                $session->getTenantId(),
+                $totalCreated
             )
         );
 
-        $this->dispatchLtiTasksCreatedEvent($session->getId());
+        return $tasksCollection;
+    }
+
+    private function getItemAttempts(array $itemAttemptsIds, string $tenantId): ItemAttemptCollection
+    {
+        $itemAttempts   = $this->itemAttemptRepository->findAllByIds($itemAttemptsIds);
+
+        if (count($itemAttempts) !== count($itemAttemptsIds)) {
+            $this->logger->info(
+                sprintf(
+                    '[T:%s] Unable to create tasks: Item attempts with IDs (%s) were not loaded from database',
+                    $tenantId,
+                    implode(', ', $itemAttemptsIds)
+                )
+            );
+
+            throw new RuntimeException('Item attempts were not loaded');
+        }
+
+        return $itemAttempts;
+    }
+
+    private function getTestAttempts(array $testAttemptsIds, string $tenantId): TestAttemptCollection
+    {
+        $testAttempts = $this->testAttemptRepository->findAllByIds($testAttemptsIds);
+
+        if (count($testAttempts) !== count($testAttemptsIds)) {
+            $this->logger->info(
+                sprintf(
+                    '[T:%s] Unable to create tasks: Test attempts with IDs (%s) were not loaded from database',
+                    $tenantId,
+                    implode(', ', $testAttemptsIds)
+                )
+            );
+
+            throw new RuntimeException('Test attempts were not loaded');
+        }
+
+        return $testAttempts;
     }
 
     private function reopenTasksForItemAttempt(
@@ -167,15 +299,11 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
             )
         );
 
-        $tasks = $this->getTasksForItemAttemptAndUserId($itemAttempt, $session, $taskType);
-
-        $totalUpdated = 0;
-
-        foreach($tasks->toArray() as $task) {
-            $this->taskUpdater->updateReopenedTask($task, $session->getId());
-            $tasksCollection->add($task);
-            $totalUpdated++;
-        }
+        $totalUpdated = $this->reopenTasks(
+            $this->getTasksForItemAttemptAndUserId($itemAttempt, $session, $taskType),
+            $tasksCollection,
+            $session
+        );
 
         $this->logger->debug(
             sprintf(
@@ -186,6 +314,56 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
                 $session->getId()->asString()
             )
         );
+
+        return $totalUpdated;
+    }
+
+    private function reopenTasksForTestAttempt(
+        SessionToken $session,
+        TestAttempt $testAttempt,
+        TaskType $taskType,
+        TaskCollection $tasksCollection
+    ): int
+    {
+        $this->logger->debug(
+            sprintf(
+                '[T:%s] Tasks for Test Attempt with ID %s for user with ID %s and TaskType %s already exists, reassigning for Session ID %s',
+                $session->getTenantId(),
+                $testAttempt->getId()->asString(),
+                $session->getUserId(),
+                $taskType->asString(),
+                $session->getId()->asString()
+            )
+        );
+
+        $totalUpdated = $this->reopenTasks(
+            $this->getTasksForTestAttemptAndUserId($testAttempt, $session, $taskType),
+            $tasksCollection,
+            $session
+        );
+
+        $this->logger->debug(
+            sprintf(
+                '[T:%s] Successfully updated %s existing tasks for Test Attempt ID %s with Session ID %s',
+                $session->getTenantId(),
+                $totalUpdated,
+                $testAttempt->getId()->asString(),
+                $session->getId()->asString()
+            )
+        );
+
+        return $totalUpdated;
+    }
+
+    private function reopenTasks(TaskCollection $existingTasks, TaskCollection $currentTasks, SessionToken $session): int
+    {
+        $totalUpdated = 0;
+
+        foreach($existingTasks->toArray() as $task) {
+            $this->taskUpdater->updateReopenedTask($task, $session->getId(), !$session->isReadOnly());
+            $currentTasks->add($task);
+            $totalUpdated++;
+        }
 
         return $totalUpdated;
     }
@@ -202,7 +380,7 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
         }
     }
 
-    private function createTask(ItemAttempt $itemAttempt, SessionToken $session, TaskType $taskType): ?Task
+    private function createTaskForItemAttempt(ItemAttempt $itemAttempt, SessionToken $session, TaskType $taskType): ?Task
     {
         $this->logger->debug(
             sprintf(
@@ -215,11 +393,12 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
         );
 
         try {
-            $task = $this->taskCreator->createTask(
+            $task = $this->taskCreator->createTaskForItemAttempt(
                 $itemAttempt,
                 $taskType,
-                $session->getUserId(),
-                $session->getId()->asString()
+                $session,
+                false,
+                false
             );
         } catch (Throwable $exception) {
             $this->logger->warning(
@@ -244,11 +423,63 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
         return $task;
     }
 
-    private function wereTasksCreatedBefore(ItemAttempt $itemAttempt, string $userId, TaskType $taskType): bool
+    private function createTaskForTestAttempt(TestAttempt $testAttempt, SessionToken $session, TaskType $taskType): ?Task
+    {
+        $this->logger->debug(
+            sprintf(
+                '[T:%s] Building tasks from Test Attempt with ID %s for user with ID %s and TaskType %s',
+                $session->getTenantId(),
+                $testAttempt->getId()->asString(),
+                $session->getUserId(),
+                $taskType->asString()
+            )
+        );
+
+        try {
+            $task = $this->taskCreator->createTaskForTestAttempt(
+                $testAttempt,
+                $taskType,
+                $session,
+                false,
+                false
+            );
+        } catch (Throwable $exception) {
+            $this->logger->warning(
+                sprintf(
+                    '[T:%s] Unable to create tasks: %s',
+                    $session->getTenantId(),
+                    $exception->getMessage()
+                )
+            );
+
+            return null;
+        }
+
+        $this->logger->debug(
+            sprintf(
+                '[T:%s] Task was built from Item Attempt with ID %s',
+                $session->getTenantId(),
+                $testAttempt->getId()->asString()
+            )
+        );
+
+        return $task;
+    }
+
+    private function wereItemAttemptTasksCreatedBefore(ItemAttempt $itemAttempt, SessionToken $sessionToken, TaskType $taskType): bool
     {
         return (bool) $this->taskRepository->countAllByItemAttemptAndUserIdAndTaskType(
             $itemAttempt,
-            $userId,
+            $sessionToken,
+            $taskType
+        );
+    }
+
+    private function wereTestAttemptTasksCreatedBefore(TestAttempt $testAttempt, SessionToken $sessionToken, TaskType $taskType): bool
+    {
+        return (bool) $this->taskRepository->countAllByTestAttemptAndUserIdAndTaskType(
+            $testAttempt,
+            $sessionToken,
             $taskType
         );
     }
@@ -257,7 +488,17 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
     {
         return $this->taskRepository->findAllByItemAttemptAndUserIdAndTaskType(
             $itemAttempt,
-            $session->getUserId(),
+            $session,
+            $taskType,
+            $session->getDatum(self::DATA_UNSCORED_ONLY)
+        );
+    }
+
+    private function getTasksForTestAttemptAndUserId(TestAttempt $testAttempt, SessionToken $session, TaskType $taskType): TaskCollection
+    {
+        return $this->taskRepository->findAllByTestAttemptAndUserIdAndTaskType(
+            $testAttempt,
+            $session,
             $taskType,
             $session->getDatum(self::DATA_UNSCORED_ONLY)
         );
@@ -273,12 +514,37 @@ readonly class CreateLtiTasksCommandHandler extends AbstractCommandHandler
 
     private function saveTasks(TaskCollection $taskCollection): void
     {
+        $newItemTasks = new TaskCollection();
+        $newTestTasks = new TaskCollection();
+        $existingTasks = new TaskCollection();
+
         /** @var Task $task */
         foreach ($taskCollection->getValues() as $task) {
-            $this->taskRepository->persist($task);
+            try {
+                $task->getId();
+                $existingTasks->add($task);
+            } catch (EntityIdIsNotSetException) {
+                if (null !== $task->getItemAttempt()) {
+                    $newItemTasks->add($task);
+                } elseif (null !== $task->getTestAttempt()) {
+                    $newTestTasks->add($task);
+                } else {
+                    $existingTasks->add($task);
+                }
+            }
         }
 
-        $this->taskRepository->flush();
+        if ($newItemTasks->count() > 0) {
+            $this->taskRepository->bulkInsertFromItemTasks($newItemTasks);
+        }
+
+        if ($newTestTasks->count() > 0) {
+            $this->taskRepository->bulkInsertFromTestTasks($newTestTasks);
+        }
+
+        if ($existingTasks->count() > 0) {
+            $this->taskRepository->flush();
+        }
     }
 
     private function dispatchLtiTasksCreatedEvent(SessionTokenId $sessionTokenId): void

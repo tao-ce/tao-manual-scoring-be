@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2022 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2022-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -10,6 +10,7 @@ declare(strict_types=1);
 namespace App\Lti\Exception;
 
 use App\Domain\Exception\ItemAttemptNotFoundException;
+use App\Domain\Exception\TestAttemptNotFoundException;
 use App\Lti\Payload\Processor\Exception\ValueObject\LtiPayloadProcessorErrorCode;
 use RuntimeException;
 use Throwable;
@@ -46,6 +47,38 @@ class LtiTasksCreatorException extends RuntimeException
         );
     }
 
+    public static function fromGetTestAttemptsFromDeliveryExecutionIds(
+        TestAttemptNotFoundException $testAttemptNotFoundException
+    ): self {
+        return new self(
+            $testAttemptNotFoundException->getMessage(),
+            $testAttemptNotFoundException->getCode(),
+            $testAttemptNotFoundException,
+            LtiPayloadProcessorErrorCode::deliveryExecutionIdNotFound()
+        );
+    }
+
+    public static function fromGetTestAttemptsFromDeliveryIdsAndTestTakerIds(
+        TestAttemptNotFoundException $testAttemptNotFoundException
+    ): self {
+        return new self(
+            $testAttemptNotFoundException->getMessage(),
+            $testAttemptNotFoundException->getCode(),
+            $testAttemptNotFoundException,
+            LtiPayloadProcessorErrorCode::deliveryAndTestTakerIdNotFound()
+        );
+    }
+
+    public static function fromItemAttemptsAndTestAttemptsNotFound(): self
+    {
+        return new self(
+            'Item Attempts and Test Attempts not found for either delivery execution ids and tess taker ids with delivery ids',
+            0,
+            null,
+            LtiPayloadProcessorErrorCode::deliveryAndTestTakerIdOrDeliveryExecutionsNotFound()
+        );
+    }
+
     public static function fromReviewerWasScorer(string $scorerId): self
     {
         return new self(
@@ -56,6 +89,19 @@ class LtiTasksCreatorException extends RuntimeException
             0,
             null,
             LtiPayloadProcessorErrorCode::reviewerCannotBeScorer()
+        );
+    }
+
+    public static function fromScorerNotFound(string $scorerId): self
+    {
+        return new self(
+            sprintf(
+                'User `%s` not found as scorer',
+                $scorerId,
+            ),
+            0,
+            null,
+            LtiPayloadProcessorErrorCode::scorerNotFound()
         );
     }
 

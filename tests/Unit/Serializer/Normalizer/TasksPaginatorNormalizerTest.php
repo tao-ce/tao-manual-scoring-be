@@ -13,7 +13,9 @@ use App\Domain\Collection\TaskCollection;
 use App\Domain\Entity\Item;
 use App\Domain\Entity\Task;
 use App\Domain\Entity\User;
+use App\Domain\ValueObject\Id\ItemId;
 use App\Domain\ValueObject\Id\TaskId;
+use App\Domain\ValueObject\TaskType;
 use App\Lti\Generator\LtiLinkGeneratorRegistry;
 use App\Lti\Generator\SolarLtiLinkGenerator;
 use App\Lti\Model\LtiLink;
@@ -22,6 +24,7 @@ use App\Model\OutcomeDeclaration\OutcomeDeclarationCollection;
 use App\Model\TaskScore\TaskScore;
 use App\Paginator\TasksPaginator;
 use App\Repository\Query\TaskListQueryCriteria;
+use App\Repository\SessionTokenRepository;
 use App\Serializer\Normalizer\TaskNormalizer;
 use App\Serializer\Normalizer\TasksPaginatorNormalizer;
 use PHPUnit\Framework\MockObject\MockObject;
@@ -47,12 +50,14 @@ class TasksPaginatorNormalizerTest extends TestCase
         $ltiLinkGeneratorRegistryMock = $this->createMock(LtiLinkGeneratorRegistry::class);
 
         $solarLtiLinkGeneratorMock = $this->createMock(SolarLtiLinkGenerator::class);
-        $solarLtiLinkGeneratorMock->method('generate')->willReturn(new LtiLink('url', []));
+        $solarLtiLinkGeneratorMock->method('generate')->willReturn(new LtiLink('url', [], 'scorer', false));
         $ltiLinkGeneratorRegistryMock->method('get')->willReturn($solarLtiLinkGeneratorMock);
+        $sessionTokenRepositoryMock = $this->createMock(SessionTokenRepository::class);
         $this->subject = new TasksPaginatorNormalizer(
             new TaskNormalizer(
                 $this->securityMock,
                 $ltiLinkGeneratorRegistryMock,
+                $sessionTokenRepositoryMock,
             )
         );
     }
@@ -89,10 +94,10 @@ class TasksPaginatorNormalizerTest extends TestCase
                 ($linkedTask1 = $this->createTaskMock('100')),
             ]),
             self::TASK_2_ID => new TaskCollection([
-                $this->createTaskMock('400'),
+                ($linkedTask2 = $this->createTaskMock('400')),
             ]),
             self::TASK_3_ID => new TaskCollection([
-                $this->createTaskMock('700'),
+                ($linkedTask3 = $this->createTaskMock('700')),
             ]),
         ];
 
@@ -106,6 +111,18 @@ class TasksPaginatorNormalizerTest extends TestCase
         $linkedTask1
             ->method('isScoring')
             ->willReturn(true);
+
+        $linkedTask1
+            ->method('getType')
+            ->willReturn(TaskType::scoring());
+
+        $linkedTask2
+            ->method('getType')
+            ->willReturn(TaskType::scoring());
+
+        $linkedTask3
+            ->method('getType')
+            ->willReturn(TaskType::review());
 
         $tasksPaginator = new TasksPaginator(
             $criteriaMock,
@@ -125,8 +142,8 @@ class TasksPaginatorNormalizerTest extends TestCase
                     [
                         'id' => self::TASK_1_ID,
                         'note' => 'note',
+                        'isAppeal' => false,
                         'bookmarked' => false,
-                        'itemId' => '',
                         'outcomeDeclarations' => [
                             [
                                 'taskScoreId' => 'task-1',
@@ -163,12 +180,13 @@ class TasksPaginatorNormalizerTest extends TestCase
                             'value' => 6,
                             'maximumValue' => 9,
                         ],
+                        'itemId' => 'item-id',
                     ],
                     [
                         'id' => self::TASK_2_ID,
                         'note' => 'note',
+                        'isAppeal' => false,
                         'bookmarked' => false,
-                        'itemId' => '',
                         'outcomeDeclarations' => [
                             [
                                 'taskScoreId' => 'task-1',
@@ -205,12 +223,13 @@ class TasksPaginatorNormalizerTest extends TestCase
                             'value' => 6,
                             'maximumValue' => 9,
                         ],
+                        'itemId' => 'item-id',
                     ],
                     [
                         'id' => self::TASK_3_ID,
                         'note' => 'note',
+                        'isAppeal' => false,
                         'bookmarked' => false,
-                        'itemId' => '',
                         'outcomeDeclarations' => [
                             [
                                 'taskScoreId' => 'task-1',
@@ -247,6 +266,7 @@ class TasksPaginatorNormalizerTest extends TestCase
                             'value' => 6,
                             'maximumValue' => 9,
                         ],
+                        'itemId' => 'item-id',
                     ],
                 ],
                 '_meta' => [
@@ -255,6 +275,7 @@ class TasksPaginatorNormalizerTest extends TestCase
                             [
                                 'id' => '100',
                                 'note' => 'note',
+                                'isAppeal' => false,
                                 'highlights' => [1, 2, 3],
                                 'outcomeDeclarations' => [
                                     [
@@ -279,12 +300,18 @@ class TasksPaginatorNormalizerTest extends TestCase
                                 'enrollment' => [
                                     'userName' => '',
                                 ],
+                                'type' => 'scoring',
+                                'totalScore' => [
+                                    'value' => 6,
+                                    'maximumValue' => 9
+                                ]
                             ],
                         ],
                         self::TASK_2_ID => [
                             [
                                 'id' => '400',
                                 'note' => 'note',
+                                'isAppeal' => false,
                                 'highlights' => [1, 2, 3],
                                 'outcomeDeclarations' => [
                                     [
@@ -309,12 +336,18 @@ class TasksPaginatorNormalizerTest extends TestCase
                                 'enrollment' => [
                                     'userName' => '',
                                 ],
+                                'type' => 'scoring',
+                                'totalScore' => [
+                                    'value' => 6,
+                                    'maximumValue' => 9
+                                ]
                             ],
                         ],
                         self::TASK_3_ID => [
                             [
                                 'id' => '700',
                                 'note' => 'note',
+                                'isAppeal' => false,
                                 'highlights' => [1, 2, 3],
                                 'outcomeDeclarations' => [
                                     [
@@ -339,6 +372,11 @@ class TasksPaginatorNormalizerTest extends TestCase
                                 'enrollment' => [
                                     'userName' => '',
                                 ],
+                                'type' => 'review',
+                                'totalScore' => [
+                                    'value' => 6,
+                                    'maximumValue' => 9
+                                ]
                             ],
                         ],
                     ],
@@ -351,7 +389,6 @@ class TasksPaginatorNormalizerTest extends TestCase
     private function createTaskMock(string $id): Task
     {
         $itemMock = $this->createMock(Item::class);
-
         $outcomeDeclaration1Mock = $this->createOutcomeDeclarationMock('QTI_IDENTIFIER_1', $itemMock);
         $outcomeDeclaration2Mock = $this->createOutcomeDeclarationMock('QTI_IDENTIFIER_2', $itemMock);
         $outcomeDeclaration3Mock = $this->createOutcomeDeclarationMock('QTI_IDENTIFIER_3', $itemMock);
@@ -372,6 +409,7 @@ class TasksPaginatorNormalizerTest extends TestCase
         $taskMock->method('getNote')->willReturn('note');
         $taskMock->method('getHighlights')->willReturn([1, 2, 3]);
         $taskMock->method('getItem')->willReturn($itemMock);
+        $taskMock->method('getItemQtiId')->willReturn('item-id');
 
         $taskScore1 = (new TaskScore('task-1', $outcomeDeclaration1Mock))->setValue(1);
         $taskScore2 = (new TaskScore('task-2', $outcomeDeclaration1Mock))->setValue(2);

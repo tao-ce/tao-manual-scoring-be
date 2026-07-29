@@ -19,7 +19,19 @@ readonly class DeliveryExecutionScoringFactory
         ?string $note,
         bool $suspicious,
         ?string $suspiciousNote,
+        bool $notEnoughBasisForAssessment,
+        ?string $notEnoughBasisForAssessmentNote,
+        bool $appeal
     ): DeliveryExecutionScoring {
-        return new DeliveryExecutionScoring($userId, $deliveryExecutionId, $note, $suspicious, $suspiciousNote);
+        return new DeliveryExecutionScoring(
+            $userId,
+            $deliveryExecutionId,
+            $note,
+            $suspicious,
+            $suspiciousNote,
+            $notEnoughBasisForAssessment,
+            $notEnoughBasisForAssessmentNote,
+            $appeal
+        );
     }
 }

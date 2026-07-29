@@ -1,7 +1,7 @@
 <?php
 
 // SPDX-FileCopyrightText: 2012-2026 Open Assessment Technologies S.A.
-// Copyright (C) 2020 (original work) Open Assessment Technologies SA;
+// Copyright (C) 2020-2025 (original work) Open Assessment Technologies SA;
 //
 // SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
 
@@ -38,11 +38,11 @@ class TaskListQueryCriteriaFactory
     }
 
     /** @throws QueryCriteriaException */
-    public function create(string $tenantId): TaskListQueryCriteria
+    public function create(string $tenantId, ?string $scope = null): TaskListQueryCriteria
     {
         $user = $this->getUser();
 
-        $queryCriteria = new TaskListQueryCriteria($tenantId);
+        $queryCriteria = new TaskListQueryCriteria($tenantId, $scope);
         $queryCriteria->setTargetUser($user);
 
         return $queryCriteria;
@@ -51,7 +51,8 @@ class TaskListQueryCriteriaFactory
     /** @throws QueryCriteriaException */
     public function fromRequest(Request $request, string $tenantId): TaskListQueryCriteria
     {
-        $queryCriteria = $this->create($tenantId);
+        $scope = $request->query->get(TaskListQueryCriteria::QUERY_SCOPE_KEY);
+        $queryCriteria = $this->create($tenantId, $scope);
 
         foreach ($queryCriteria->getAllowedFilterByParameters() as $name => $config) {
             $queryCriteria->addFilteringParameter($name, $request->query->get($name));
@@ -76,7 +77,7 @@ class TaskListQueryCriteriaFactory
             $queryCriteria->setTask(
                 $this->taskRepository->findById(
                     new TaskId($selectedTaskId),
-                    $queryCriteria->getTenantId()
+                    $queryCriteria
                 )
             );
         } catch (TaskNotFoundException $exception) {

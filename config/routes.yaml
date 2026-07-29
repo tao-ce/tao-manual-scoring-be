@@ -82,6 +82,11 @@ api_v1_portal_is_delivery_exist:
     methods: POST
     controller: App\Action\Portal\IsDeliveryExistAction
 
+api_v1_portal_interrupt_session:
+    path: '%app.route_prefix%/api/v1/portal/interrupt-session/{externalSessionId}'
+    methods: POST
+    controller: App\Action\Portal\InterruptSessionAction
+
 # AI API
 
 api_v1_ai_suggestion:

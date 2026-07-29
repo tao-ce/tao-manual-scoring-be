@@ -14,27 +14,25 @@ use App\Domain\ValueObject\Id\SessionTokenId;
 use App\Model\TaskScore\TaskScore;
 use App\Model\TaskScore\TaskScoreCollection;
 use App\Repository\TaskRepository;
+use App\Service\DeliveryExecutionScoring\DeliveryExecutionScoringGetter;
 use Carbon\Carbon;
 use Exception;
 use Psr\Log\LoggerInterface;
 
 class TaskUpdater
 {
-    private TaskRepository $taskRepository;
+    public function __construct(
+        private TaskRepository $taskRepository,
+        private DeliveryExecutionScoringGetter $deliveryExecutionScoringGetter,
+        private LoggerInterface $logger,
+    )
+    { }
 
-    private LoggerInterface $logger;
-
-    public function __construct(TaskRepository $taskRepository, LoggerInterface $logger)
-    {
-        $this->taskRepository = $taskRepository;
-        $this->logger = $logger;
-    }
-
-    public function updateReopenedTask(Task $task, SessionTokenId $sessionTokenId): void
+    public function updateReopenedTask(Task $task, SessionTokenId $sessionTokenId, bool $updateStatus = true): void
     {
         $task->setSessionTokenId($sessionTokenId->asString());
 
-        if (Task::STATUS_SUBMITTED === $task->getStatus()) {
+        if ($updateStatus && Task::STATUS_SUBMITTED === $task->getStatus()) {
             $task->setStatus(Task::STATUS_SCORED);
         }
 
@@ -113,7 +111,17 @@ class TaskUpdater
 
         $task->setTaskScores($newTaskScores);
 
-        if ($task->areAllOutcomeDeclarationScored()) {
+        $deliveryExecutionScoring = $this->deliveryExecutionScoringGetter
+            ->getDeliveryExecutionScoringForDeliveryExecutionId(
+                $task->getTaoDeliveryExecutionId(),
+                $task->getUserId(),
+                $task->isAppeal()
+            );
+
+        if (
+            $task->areAllOutcomeDeclarationScored() ||
+            ($deliveryExecutionScoring && $deliveryExecutionScoring->hasNotEnoughBasisForAssessment()) )
+        {
             $task->setStatus(Task::STATUS_SCORED);
         } else {
             $task->setStatus(Task::STATUS_UNSCORED);

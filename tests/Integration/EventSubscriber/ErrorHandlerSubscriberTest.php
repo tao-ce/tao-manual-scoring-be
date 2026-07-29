@@ -16,9 +16,12 @@ use PHPUnit\Framework\MockObject\MockObject;
 use Psr\Log\LoggerInterface;
 use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
 use Symfony\Component\HttpKernel\KernelEvents;
+use App\Tests\Traits\SqlCountingTrait;
 
 class ErrorHandlerSubscriberTest extends KernelTestCase
 {
+    use SqlCountingTrait;
+
     use LoggerTestingTrait;
 
     private ErrorHandlerSubscriber $subject;
